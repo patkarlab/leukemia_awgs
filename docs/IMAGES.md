@@ -92,6 +92,14 @@ the usual way. Regression only: it shows that the results are the same, not whic
 **Time.** 5 h 4 min, for this run was held to 48 processors and the final run (1 h 58 min) used up to 160. The times of the steps can be compared: the same 250 steps took 10.1 hours
 together in the images and 10.8 in the usual way. The images cost no time. At least 300 GB stayed free.
 
+**One normal, N3, whole, from the images with `--read-only`** (1 h 48 min), taken by `tools/normals.py add` as if it were not there, its record compared with the one in use (`bin/normal_record.py --same`):
+
+- **Read for read the record is equal**: both alignments, the split reads, the bins of the copy number and of the gene-level step, the genotypes. Depth, sex and person pass.
+- Of the tables beside it the segments, the coverage, the junctions on GRCh38 and all 383,150 small variants are equal. What differs: words and marks that later commits brought, the sex that was
+  given on the sheet this time, versions with digests, and nanomonsv's count of reads at two of 920 junctions (211 and 214, 36 and 37).
+- That count changes in every run: the step was repeated on the same alignment in both ways, and the same two junctions differ between two runs in the image as between two in the usual way.
+- The run found a gap in `assets/software.tsv` (no row for CNVkit), for which every new normal would have been refused. Repaired.
+
 ## The places
 
 Every fixed place in the configuration stands under one of nine roots in `nextflow.config` (`root_references`, `root_genomes`, `root_t2t`, `root_panel`,
@@ -142,7 +150,7 @@ These differ already between two runs on gandalf, with or without images:
 | Sniffles | the order of the read names in a row | they are gathered by several processes |
 | ichorCNA | depth and segments by less than 1 in 5 million, its fitted precision by 1 in 5,000 | sums made by several threads in another order |
 | SAVANA | the numbers in the names of its events | given in the order the processes end |
-| nanomonsv | the order of the words in its filter column | a set without an order |
+| nanomonsv | the order of the words in its filter column; at single junctions the count of reads by 1 to 4 | a set without an order; the count changes between runs on the same alignment, why was not looked into |
 | ALLCatchR2 | the picture of the sample among others | drawn anew with chance in it |
 
 And one depends on who runs it: Clair3's quality for sites without a variant (point 10 above). Without `--read-only`, a container whose user may write beside Clair3's code
