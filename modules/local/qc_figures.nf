@@ -10,6 +10,10 @@
 //   t2t/qc/<id>/<id>.qc_length_histogram.tsv   classes of read length
 //   t2t/qc/<id>/<id>.qc_quality_histogram.tsv  classes of read quality
 //
+// The depth check of the enrichment gives one table for a case, and a second of
+// the same name where the sequencer's files could not be measured (no index)
+// and the check was repeated on the pipeline's alignment: each has its own folder.
+//
 // For a panel whose block names qc_figures_rules; a panel without it has the
 // tables of QC_ONTARGET only.
 process QC_FIGURES {
@@ -17,7 +21,7 @@ process QC_FIGURES {
     label    'process_low'
 
     input:
-    tuple val(meta), path(regions), path(depth_counts), path(reads), path(run_stats), path(enrichment, stageAs: 'enrichment/*'), path(rules)
+    tuple val(meta), path(regions), path(depth_counts), path(reads), path(run_stats), path(enrichment, stageAs: 'enrichment/?/*'), path(rules)
 
     output:
     tuple val(meta), path("${meta.id}.qc_figures.tsv"),           emit: figures

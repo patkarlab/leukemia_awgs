@@ -55,6 +55,7 @@ process QC_ONTARGET {
     touch ${meta.id}.region_coverage.png
     touch ${meta.id}.readlen_hist.png
     touch ${meta.id}.qscore_hist.png
+    if [ "${figures_rules.name}" != NO_FILE ]; then touch ${meta.id}.depth_counts.bed.gz ${meta.id}.panel_reads.tsv.gz; fi
     echo '"${task.process}": stub' > versions.yml
     """
 }

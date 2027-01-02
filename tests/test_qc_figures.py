@@ -220,6 +220,8 @@ def counted():
               got["run_depth_on_over_off"]["value"].startswith("not assessed: "))
         done, got = run(tmp / "c", rules, ("enrichment.tsv", "unusable.tsv"))
         check("5 of two tables the one that measured is read", close(got["run_depth_on_over_off"]["value"], 80 / 8.5))
+        done, got = run(tmp / "c", rules, ("unusable.tsv", "enrichment.tsv"))
+        check("5 in whichever order they come", close(got["run_depth_on_over_off"]["value"], 80 / 8.5))
 
         # ---- 8
         write_inputs(tmp / "d", depths, [(100, 20, ".")], whole)
@@ -337,6 +339,11 @@ def wiring():
     flow = (REPO / "workflows" / "al_awgs.nf").read_text()
     check("11 the two new steps run for a panel that names it only",
           flow.count("params.panels[meta.panel]?.qc_figures_rules") == 1 and "T2T_TRACK.out.qc_counts" in flow)
+    figures = (REPO / "modules" / "local" / "qc_figures.nf").read_text()
+    check("12 two tables of one name, each in a folder of its own, where the depth check was repeated",
+          "path(enrichment, stageAs: 'enrichment/?/*')" in figures and ".mix(ENRICHMENT_RECORD.out.realigned_depth)" in flow)
+    check("12 the stub of QC_ONTARGET writes what the figures are counted from, so that the stub run reaches QC_FIGURES",
+          re.search(r"figures_rules\.name.*NO_FILE.*touch .*depth_counts\.bed\.gz .*panel_reads\.tsv\.gz", module[module.index("stub:"):]) is not None)
     text = RULES.read_text().lower() + (BIN / "qc_figures.py").read_text().lower()
     check("no verdict: neither the rules nor the script speak of shearing or call a value good or poor",
           not re.search(r"shear|over-?fragment|\bpoor\b|\bgood\b|\bbad\b|acceptable|adequate", text))
