@@ -14,6 +14,6 @@ are the one original. That makes the proven copy on Google Drive matter more, an
 
 ## B. Taking them in
 
-4. In twos, once Nikhil says where the files are. Sex from the reads, against what the laboratory says. Women are welcome: they sharpen chromosomes 1 to 22 and X in women. X and Y in men stay "not assessed" until a second man is there.
+4. One at a time or in twos, once Nikhil says where the files are, and after points 1 to 3 of `docs/containers/WORK.md` (the software is the one N1 to N3 were read with). Sex from the reads, against what the laboratory says. Women are welcome: they sharpen chromosomes 1 to 22 and X in women. X and Y in men stay "not assessed" until a second man is there.
 5. Upload of the BAM files to the archive, proof, and only then the question to Nikhil whether they may leave gandalf.
 6. After the two: version 2 of the pool, the limits and the lists, each normal read against the others. Report the false changes of each (2, 1 and 1 with three normals), the made-up changes once more, and whether ExomeDepth now adds anything.
