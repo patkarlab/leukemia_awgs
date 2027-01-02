@@ -24,7 +24,7 @@ lies on a disk with too little room.
 | clairs-to, deepsomatic | the image of the tool, as it is | 1 each |
 | clair3, vep, cava, pharmcat | the image of the tool + `awgs_sv` beside it, for the step's own commands | 2, 2, 1, 2 |
 
-`assets/step_software.tsv` is the list of all 101 steps: the environment each uses today, the image its script starts today, programs at a
+`assets/step_software.tsv` is the list of all 99 steps: the environment each uses today, the image its script starts today, programs at a
 fixed place, and the image it runs in. `tests/test_images.py` fails when a step is added and the list is not.
 
 - **An environment is copied, not solved anew**, and to the same path, so that no file in it had to be rewritten. Checked for every image: the
@@ -52,7 +52,7 @@ fixed place, and the image it runs in. `tests/test_images.py` fails when a step 
    prevents. And where a run is broken off, a step can go on in its container: `podman --root FOLDER/storage ps` shows it.
 8. The environment `targeted-seq` holds 32 GB of annotation of AnnotSV, which no step reads. It is left out of the image cnvkit.
 
-9. **The environments are not complete in themselves.** They take some libraries from the system: the Perl that runs ANNOVAR needs `libcrypt.so.1`. Six
+9. **The environments are not complete in themselves.** They take some libraries from the system: the Perl of `awgs_sv` and a library of `targeted-seq` need `libcrypt.so.1`. Six
    packages with such libraries are in the base for that reason. `tools/images.py verify` names every library an environment finds outside and not inside.
    Who makes the environments again on another system needs them there too.
 10. **Clair3 gives two slightly different answers for sites without a variant, and does not say which.** With `--gvcf` it makes a small helper in C while it
@@ -62,8 +62,8 @@ fixed place, and the image it runs in. `tests/test_images.py` fails when a step 
 11. No matter of the images, and repaired on 2 January 2027: a sample whose sequencer files have no index (`.bai`) stopped at QC_FIGURES, where two inputs then
     had the same file name. All samples so far have the index.
 
-Programs outside the environments or put in by hand: modkit 0.6.4 (one file of an older environment), `runIchorCNA.R` 0.4.0, the scripts of ANNOVAR, and
-the checked-out repositories OncoVI, SPARSH and SPARSH multiome. The first two are in the images. ANNOVAR, OncoVI, SPARSH and SPARSH multiome are not: they
+Programs outside the environments or put in by hand: modkit 0.6.4 (one file of an older environment), `runIchorCNA.R` 0.4.0, and
+the checked-out repositories OncoVI, SPARSH and SPARSH multiome. The first two are in the images. OncoVI, SPARSH and SPARSH multiome are not: they
 are read from their places like reference files. Packages put in by pip or by R beside conda stand in the lists above, with the commit
 where they came from GitHub.
 
@@ -110,7 +110,7 @@ Every fixed place in the configuration stands under one of nine roots in `nextfl
 compared for all parameters of the configuration. On another computer the roots are given anew, by `--root_references PLACE` and so on, or in one
 file with `-params-file`. `tests/test_places.py` fails when a place stands anywhere else.
 
-`assets/reference_files.tsv` lists every reference file a run reads: 24 rows, 99 GB, with version, size, checksum, source and licence. The locked panel and
+`assets/reference_files.tsv` lists every reference file a run reads: 23 rows, 70 GB, with version, size, checksum, source and licence. The locked panel and
 the normals are not in it. They stand in a second table beside the panel on gandalf, of the same form, which is in no repository.
 
     python3 bin/check_places.py check --table assets/reference_files.tsv --sums
@@ -128,7 +128,7 @@ VariantValidator that runs on gandalf itself. No other step fetches anything; no
 1. **Carrying the images over.** `podman save` and `load` keep the id of an image, and its digest changes (tried with the base). After loading,
    `tools/images.py moved` compares the ids with the table and writes the digests of that computer. The images together are some 80 GB. A cloud
    service that takes images only from a registry needs a private one. Which images may go there is a question of the licences below.
-2. **The files**: 99 GB of reference files and 3 GB of the panel and the normals, by hand, then `bin/check_places.py check --sums` with both tables. ANNOVAR, COSMIC and
+2. **The files**: 70 GB of reference files and 3 GB of the panel and the normals, by hand, then `bin/check_places.py check --sums` with both tables. COSMIC and
    OncoKB have to be got there under an own licence.
 3. **One file system that every step sees.** Most steps read the references by their path and do not have them handed over by Nextflow. This fits a
    server or a cluster with a common disk. For a cloud service with object storage (AWS Batch, Google Batch) the folder of `root_mount` has to be a mounted disk.
@@ -179,11 +179,11 @@ Before a second computer is used for patients, the three leukaemia samples and o
 | | |
 |---|---|
 | may be given on, with its licence | the base, conda-forge and bioconda packages, minimap2, samtools, Severus, Sniffles, cuteSV, nanomonsv, SAVANA, CNVkit, ExomeDepth, ichorCNA, ClairS-TO, Clair3, DeepSomatic, VEP, PharmCAT, CAVA, OncoVI's program, gnomAD, ClinVar, the genomes |
-| **the other side has to get it for itself** | **ANNOVAR** (not to be given on, not even to another group), **COSMIC** (in ANNOVAR's tables and OncoVI's lists), **OncoKB** (OncoVI's lists), **modkit** (research use alone), PEAR (used by no step) |
+| **the other side has to get it for itself** | **COSMIC** (in OncoVI's lists), **OncoKB** (OncoVI's lists), **modkit** (research use alone), PEAR (used by no step) |
 | not to be given on | SPARSH, SPARSH multiome and their models, the panel, the normals (the laboratory decides); MDALL and AMLmapR, whose makers wrote down no licence |
 | to be asked | ALLCatchR2, the model of Clair3, the tables of UCSC, Illumina's list of sites |
 
-**For academic use alone: ANNOVAR, COSMIC, OncoKB, modkit, PEAR.** Whether reports for patients fall under it is a question for the makers, on gandalf as
+**For academic use alone: COSMIC, OncoKB, modkit, PEAR.** ANNOVAR is not used since 2 January 2027. Whether reports for patients fall under it is a question for the makers, on gandalf as
 in a cloud. So the images sparsh, sparsh_multiome and cnvkit cannot go to a public registry as they are.
 
 ## To make them again

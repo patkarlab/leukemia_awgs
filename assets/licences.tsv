@@ -31,8 +31,7 @@ MDALL, AMLmapR	none written down	no	no	sparsh_multiome	on the server	the field o
 ALLCatchR2	MIT meant, text missing	ask	no	sparsh_multiome	on the server	ask the makers
 Rphenograph	Artistic-2.0	yes	no	sparsh_multiome	on the server	-
 clinaml	MIT	yes	no	sparsh_multiome	on the server	-
-ANNOVAR	its own	own	yes	under root_software	page	free for personal, academic and non-profit use after registration; not to be given on, not even to another group; a company or paid testing needs a licence of QIAGEN
-COSMIC	its own	own	yes	cosmic103 of ANNOVAR, lists of OncoVI	page	registration for each user; a company or paid testing needs a licence
+COSMIC	its own	own	yes	lists of OncoVI; identifiers in VEP's cache	page	registration for each user; a company or paid testing needs a licence
 OncoKB	its own	own	yes	lists of OncoVI	open	for clinical use and for companies a licence is needed
 OncoVI	MIT	yes	no	under root_software	on the server	the program; its lists: the two rows above
 gnomAD	open	yes	no	gnomad	page	-

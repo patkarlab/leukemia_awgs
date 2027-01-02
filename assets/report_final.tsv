@@ -53,6 +53,6 @@ versions	commit	1	Pipeline commit	cell software_versions.version where tool = pi
 versions	engine	2	Nextflow	cell software_versions.version where tool = Nextflow	none	none	no	The version of Nextflow.
 versions	builder	3	Report builder	report builder	none	report build	no	The version of the builder and the build of the report.
 versions	callers	4	Callers	pairs software_versions tool|version where tool = clair3|clairs-to|deepsomatic|sniffles|cuteSV|severus|savana|SURVIVOR|nanomonsv|mosdepth|ichorCNA	none	none	no	The callers of small variants, of rearrangements and of copy number.
-versions	annotation	5	Annotation	pairs software_versions tool|version where tool = vep|annovar|annovar_protocol|cava|cava_catalogue|oncovi|pharmcat	none	none	no	The tools and the data the variants were annotated with.
+versions	annotation	5	Annotation	pairs software_versions tool|version where tool = vep|cava|cava_catalogue|oncovi|pharmcat	none	none	no	The tools and the data the variants were annotated with.
 versions	classifiers	6	Methylation classifiers	pairs software_versions tool|version where tool = sparsh|sparsh_multiome|modkit	none	none	no	The classifiers, where they ran.
 versions	alignment	7	Alignment	pairs software_versions tool|version where tool = minimap2|samtools	none	none	no	The aligner and the tool that wrote the alignments.

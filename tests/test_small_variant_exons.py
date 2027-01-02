@@ -70,7 +70,7 @@ def check(name, ok, detail=""):
         print(f"  FAIL  {name}  {detail}")
 
 
-NAMES = ["Sample", "Chr", "Start", "End", "Ref", "Alt", "Gene", "Consequence", "HGVSc", "HGVSp", "IMPACT", "ClinVar_ANNOVAR",
+NAMES = ["Sample", "Chr", "Start", "End", "Ref", "Alt", "Gene", "Consequence", "HGVSc", "HGVSp", "IMPACT",
          "CAVA_HGVSc", "CAVA_HGVSp", "VEP_Transcripts", "Filter", "clinvar_CLNSIG", "clinvar_ONC", "clinvar_SCI", "on_panel"]
 # Two made-up exons, bases 1001 to 1100 and 5001 to 5100; the second chromosome has one too.
 EXONS = [("chr1", 1000, 1100), ("chr1", 5000, 5100), ("chr2", 200, 300)]
@@ -178,7 +178,7 @@ def main():
                              VEP_Transcripts=entry("non_coding_transcript_exon_variant", "ENST_MADE_UP:n.50A>G", kind="lncRNA"))
         check("3 an exon that does not code", said is not None and said.startswith(words["exon"]), said)
         check("3 a gene outside the panel", bench.because(start=1050, on_panel="no", Gene="GENE_O") == words["exon"])
-        for column, cell in (("clinvar_CLNSIG", "Pathogenic"), ("clinvar_CLNSIG", "Likely_pathogenic"), ("ClinVar_ANNOVAR", "Pathogenic"),
+        for column, cell in (("clinvar_CLNSIG", "Pathogenic"), ("clinvar_CLNSIG", "Likely_pathogenic"),
                              ("clinvar_CLNSIG", "Conflicting_classifications_of_pathogenicity"), ("clinvar_ONC", "Oncogenic"),
                              ("clinvar_ONC", "Likely_oncogenic"), ("clinvar_SCI", "Tier_I_-_Strong"), ("clinvar_SCI", "Tier_II_-_Potential")):
             said = bench.because(start=far, **{column: cell})

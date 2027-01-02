@@ -36,6 +36,9 @@ environment. `bin/software_record.py compare` holds a computer, and the version 
 The environments: no file of them was changed after 27 December 2026, apart from Python's compiled copies (`.pyc`) and two small text files that R writes anew each time it is started
 (`lib/R/etc/Makeconf`, `ldpaths`) in two environments. Found on 2 January 2027; the package lists were made on that day.
 
+ANNOVAR stood in the list until 2 January 2027 and is not used any more (laboratory). The three leukaemia samples and N1 to N3 were read with it. Without it
+the 2,039,325 small variants of the six have the same rows, labels and COSMIC identifiers; the dbSNP identifier is VEP's. So the normals are not read again for it.
+
 ## A new normal is compared with it
 
 `tools/normals.py add` compares before the run what lies on the computer, and after the run what its steps said. With another image,

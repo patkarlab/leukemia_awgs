@@ -2,6 +2,11 @@
 
 ## After 0.2.0
 
+**ANNOVAR is not used any more** (laboratory, 2 January 2027). VEP gives gene, effect and dbSNP number, and the newer files give frequencies and ClinVar. The steps
+CHECK_ANNOVAR_FILES and ANNOVAR_SMALL_VARIANTS, the columns ClinVar_ANNOVAR and COSMIC_ANNOVAR and 29 GB of files go. `COSMIC_ID` and `rsID` hold the names of VEP's existing
+variation that begin with COSV, COSM or COSN, and with rs. A row of the report that only ClinVar's table of March 2022 had kept is not in it any more, unless another rule
+keeps it. What is lost are the tumour counts of COSMIC. In the six samples read so far no label, no class and no point of OncoVI changes.
+
 **The images are the usual way.** New runs, of patients and of normals, use `-profile gandalf,images --image_processors 0-47`. The former way,
 `-profile conda,docker,gandalf`, stays and gives the same results. `tools/normals.py add` names the processors by itself, for podman gives a step all of the computer. A
 sample whose sequencer files have no index no longer stops at QC_FIGURES, and the stub run now reaches that step.

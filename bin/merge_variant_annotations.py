@@ -7,11 +7,10 @@ none removed, in the columns of the targeted pipeline
 (patkarlab/nf-core-tspipe, bin/annotate.py at commit 1199a60), followed by
 this pipeline's own columns.
 
-Three annotations of the same records are merged:
+Two annotations of the same records are merged:
 
   VEP      every transcript consequence of each record (--flag_pick), from
            which one is chosen as the targeted pipeline chooses it;
-  ANNOVAR  its answers keyed by the record (bin/run_annovar_tables.py);
   CAVA     its description of the change on the MANE RefSeq transcript.
 
 The consequence of a record
@@ -43,17 +42,17 @@ verdict; no rule reads it.
 Columns that differ from the targeted pipeline by decision
 ----------------------------------------------------------
 ClinVar is the classification of the ClinVar file that is joined by exact
-allele (the column named in the rules table); ANNOVAR's classification
-stands beside it in a column of its own. A missing value is the word of the
+allele (the column named in the rules table). A missing value is the word of the
 rules table, never an empty cell. The rows stand in the order of the call
 file, so that the table can be indexed by position.
 
-COSMIC_ID follows the targeted pipeline: ANNOVAR's cell when it begins with
-one of the prefixes of the rules table, otherwise the identifiers with such
-a prefix in VEP's existing variation, joined by "&".
+COSMIC_ID and rsID are the identifiers of VEP's existing variation that
+begin with one of the prefixes the rules table gives for each, joined by
+"&". The targeted pipeline takes them from ANNOVAR where that has one; here
+ANNOVAR is not used since 2 January 2027 (laboratory).
 
-Which column stands where is read from the column table; the names of
-ANNOVAR's columns, the prefixes and the words are rows of the rules table.
+Which column stands where is read from the column table; the prefixes and
+the words are rows of the rules table.
 No gene, caller, source or sample is named in this script.
 
 Scripts this one imports: small_variant_assets.py
@@ -69,7 +68,7 @@ from collections import OrderedDict
 
 from small_variant_assets import AssetError, Columns, Rules, Severity, read_table
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 STEPS = ("callers", "joining", "annotation")
 CALLER_FIELDS = "{caller}_{field}"
@@ -251,38 +250,12 @@ def load_cava(path):
     return records
 
 
-# ----------------------------------------------------------------- ANNOVAR --
+# ------------------------------------------------------------- identifiers --
 
-def load_annovar(path, wanted):
-    """{(chrom, pos, ref, alt): {column: cell}} of the wanted columns."""
-    rows = {}
-    with open(path, newline="") as handle:
-        reader = csv.reader(handle, delimiter="\t")
-        try:
-            names = next(reader)
-        except StopIteration:
-            raise MergeError("%s is empty" % path)
-        for column in ("chrom", "pos", "ref", "alt"):
-            if column not in names:
-                raise MergeError("%s has no column %s" % (path, column))
-        place = {name: number_ for number_, name in enumerate(names)}
-        for role, column in wanted.items():
-            if column not in place:
-                raise MergeError("ANNOVAR's answer has no column %s (row annotation "
-                                 "%s of the rules table)" % (column, role))
-        for cells in reader:
-            key = tuple(cells[place[c]] for c in ("chrom", "pos", "ref", "alt"))
-            rows[key] = {column: cells[place[column]] for column in wanted.values()}
-    return rows
-
-
-def cosmic_identifier(annovar_cell, existing, prefixes):
-    cell = str(annovar_cell or "").strip()
-    if cell.upper().startswith(prefixes):
-        return cell
-    found = [token.strip() for token in str(existing or "").replace(",", "&").split("&")
-             if token.strip().upper().startswith(prefixes)]
-    return "&".join(found)
+def identifiers(existing, prefixes):
+    """Those of VEP's existing variation that begin with one of the prefixes."""
+    return "&".join(token.strip() for token in str(existing or "").replace(",", "&").split("&")
+                    if token.strip().upper().startswith(prefixes))
 
 
 # ----------------------------------------------------------------- callers --
@@ -413,12 +386,10 @@ def table_columns(columns, callers, sources, info_ids):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(
-        description="Merge the callers' fields, VEP, ANNOVAR and CAVA into the "
+        description="Merge the callers' fields, VEP and CAVA into the "
                     "annotated small-variant table.")
     ap.add_argument("--sample", required=True)
     ap.add_argument("--vep-vcf", required=True)
-    ap.add_argument("--annovar", required=True, help="ANNOVAR's answers keyed by record")
-    ap.add_argument("--annovar-tables", help="table of ANNOVAR's tables, for the head lines")
     ap.add_argument("--cava-vcf", required=True)
     ap.add_argument("--callers-table", required=True)
     ap.add_argument("--sources-table", required=True)
@@ -439,16 +410,13 @@ def main(argv=None):
         _, sources = read_table(args.sources_table,
                                 need=("source", "prefix", "present_by", "population_fields",
                                       "group", "member"))
-        prefixes = tuple(p.upper() for p in rules.values("annotation", "cosmic_prefix"))
+        prefixes = {column: tuple(p.upper() for p in rules.values("annotation", key))
+                    for column, key in (("COSMIC_ID", "cosmic_prefix"), ("rsID", "rsid_prefix"))}
         clinvar_column = rules.value("annotation", "clinvar_column")
-        roles = ("annovar_clinvar_column", "annovar_cosmic_column", "annovar_rsid_column",
-                 "annovar_gene_column", "annovar_consequence_column")
-        wanted = OrderedDict((role, rules.value("annotation", role)) for role in roles)
-        annovar = load_annovar(args.annovar, wanted)
         cava = load_cava(args.cava_vcf)
 
         info_ids, fields, notes = [], None, []
-        rows = without_annovar = without_cava = without_vep = 0
+        rows = without_cava = without_vep = 0
         match_counts = OrderedDict()
         with opened(args.vep_vcf) as handle, open(args.out, "w", newline="") as out:
             writer = None
@@ -475,14 +443,6 @@ def main(argv=None):
                     names = table_columns(columns, callers, present, info_ids)
                     for note in notes:
                         out.write("# %s\n" % note)
-                    if args.annovar_tables:
-                        _, listed = read_table(args.annovar_tables,
-                                               need=("table", "kind", "file", "bytes",
-                                                     "last_changed"))
-                        for row in listed:
-                            out.write("# ANNOVAR table %s (%s): %s, %s bytes, last changed %s\n"
-                                      % (row["table"], row["kind"], row["file"], row["bytes"],
-                                         row["last_changed"]))
                     out.write("# merge_variant_annotations.py %s; one row per record, none "
                               "removed; the consequence is that of a MANE Select transcript "
                               "when VEP names one, then the most severe, then VEP's own pick, "
@@ -513,27 +473,14 @@ def main(argv=None):
                 row["MNV_Note"] = joining_note(info, rules)
 
                 vep = pick_consequence(blocks, fields, severity) if blocks else {}
-                answers = annovar.get(key)
                 if not blocks:
                     without_vep += 1
-                if answers is None:
-                    without_annovar += 1
-                    answers = {}
                 for column, field in VEP_FIELD.items():
                     row[column] = vep.get(field, "")
-                # ANNOVAR's gene and consequence only when VEP gave the record nothing
-                if not blocks:
-                    row["Gene"] = answers.get(wanted["annovar_gene_column"], "")
-                    row["Consequence"] = answers.get(wanted["annovar_consequence_column"], "")
                 row["VEP_Transcripts"] = all_transcripts(blocks, vep)
                 row["ClinVar"] = info.get(clinvar_column, "")
-                row["ClinVar_ANNOVAR"] = answers.get(wanted["annovar_clinvar_column"], "")
-                row["COSMIC_ANNOVAR"] = answers.get(wanted["annovar_cosmic_column"], "")
-                row["COSMIC_ID"] = cosmic_identifier(row["COSMIC_ANNOVAR"],
-                                                     vep.get("Existing_variation", ""), prefixes)
-                rsid = wanted["annovar_rsid_column"]
-                row["rsID"] = (answers[rsid] if rsid in answers
-                               else vep.get("Existing_variation", ""))
+                for column, begins in prefixes.items():
+                    row[column] = identifiers(vep.get("Existing_variation", ""), begins)
 
                 tags = cava.get(key)
                 if tags is None:
@@ -565,9 +512,8 @@ def main(argv=None):
         print("ERROR: %s" % error, file=sys.stderr)
         return 1
     print("[merge_variant_annotations] %d rows; without a consequence of VEP %d, without a "
-          "row of ANNOVAR %d, without a description of CAVA %d; protein change VEP against "
-          "CAVA: %s"
-          % (rows, without_vep, without_annovar, without_cava,
+          "description of CAVA %d; protein change VEP against CAVA: %s"
+          % (rows, without_vep, without_cava,
              ", ".join("%s %d" % pair for pair in match_counts.items()) or "none"),
           file=sys.stderr)
     return 0

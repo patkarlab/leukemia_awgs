@@ -39,7 +39,7 @@ REF_COUNT	14	24	tspipe	.	callers	Reference reads, from the calling caller with t
 ALT_COUNT	15	25	tspipe	.	callers	Alternate reads, from the calling caller with the most alternate reads. On a row the rescue writes: the reads counted that carry the allele. On a row written for a call of the duplication caller: the reads that support the duplication.
 VAF_pct	16	26	tspipe	.	callers	Allele fraction in per cent of reads, from the same caller as the two read counts. On a row the rescue writes and on a row written for a call of the duplication caller: from the two read counts of the row; for a duplication this is supporting reads over spanning reads, a ratio of reads and not a caller's allele fraction.
 Caller_Verdicts	17	27	tspipe	SomaticSeq_Verdict	callers	Each calling caller's own verdict. No rule reads it. The targeted pipeline has the verdict of its consensus tool in this place. On a row the rescue writes: the word of the rules. On a duplication row: the confidence the duplications table gives the call.
-COSMIC_ID	18	28	tspipe	.	annotation	COSMIC identifiers: ANNOVAR's when it gives one, otherwise those among VEP's existing variation.
+COSMIC_ID	18	28	tspipe	.	annotation	COSMIC identifiers among VEP's existing variation: those that begin with COSV, COSM or COSN.
 ClinVar	19	29	tspipe	.	annotation	ClinVar germline classification of the allele, from the ClinVar file joined by exact allele. The two ClinVar rules read this column.
 SIFT	20	30	tspipe	.	annotation	SIFT prediction and score (VEP).
 PolyPhen	21	31	tspipe	.	annotation	PolyPhen prediction and score (VEP).
@@ -47,7 +47,7 @@ gnomAD_exome_AF	22	32	tspipe	.	annotation	gnomAD exomes allele frequency (VEP).
 gnomAD_genome_AF	23	33	tspipe	.	annotation	gnomAD genomes allele frequency (VEP).
 AF_1KG	24	34	tspipe	.	annotation	1000 Genomes allele frequency (VEP).
 Max_AF	25	35	tspipe	.	annotation	Highest allele frequency in any population VEP knows. The rule COMMON_POLYMORPHISM reads this column.
-rsID	26	36	tspipe	.	annotation	dbSNP identifier.
+rsID	26	36	tspipe	.	annotation	dbSNP identifiers among VEP's existing variation: those that begin with rs.
 MANE_SELECT	27	37	tspipe	.	annotation	MANE Select transcript of the gene, when the chosen transcript is it.
 Canonical	28	38	tspipe	.	annotation	Whether the chosen transcript is the canonical one (VEP).
 HGVSg	29	11	tspipe	.	annotation	Genomic change (VEP).
@@ -95,17 +95,15 @@ INTRON	54	70	own	.	annotation	Intron of the change and number of introns of the 
 Protein_position	55	71	own	.	annotation	Position of the change in the protein (VEP).
 Amino_acids	56	72	own	.	annotation	Reference and changed amino acids (VEP).
 MANE_PLUS_CLINICAL	57	73	own	.	annotation	The matching RefSeq transcript when the chosen transcript is MANE Plus Clinical (VEP).
-ClinVar_ANNOVAR	58	74	own	.	annotation	Classification in ANNOVAR's ClinVar table, the value the targeted pipeline reads for ClinVar. No rule reads it here.
-COSMIC_ANNOVAR	59	75	own	.	annotation	The cell of ANNOVAR's COSMIC table for the allele, as ANNOVAR writes it.
-{source}_{field}	60	76	own	.	annotation	A group of columns: for each source of the sources table that is joined by exact allele (population frequencies, ClinVar) the fields that table names, under the name <prefix>_<field>, and for a source with frequencies the highest frequency of a single population and that population.
-max_population_frequency	61	77	own	.	annotation	Highest frequency of a single population over the sources joined by exact allele. A fact for the reader: COMMON_POLYMORPHISM reads Max_AF.
-population_status	62	78	own	.	annotation	In words: listed in or absent from each source joined by exact allele, or not assessed outside the regions of an extract.
-Max_AF_Populations	63	79	own	.	annotation	The population or populations Max_AF is the frequency of, as VEP names them, joined by &. A fact for the reader; it feeds no rule and no label.
-Blacklist_Assay	64	80	own	.	filter	The assay whose samples the blacklist row that was hit was derived from (column derived_from_assay of the blacklist). A fact for the reader: a row derived from another assay says what was seen there.
-panel_label	65	81	own	.	facts	The label of the panel region the gene of the row belongs to; the missing word for a gene that is not on the panel. A fact about the place of the row; it feeds no rule, no filter and no label.
-on_panel	66	82	own	.	facts	yes or no: the gene of the row is a gene of the panel BED, aliases resolved.
-excluded_locus	67	83	own	.	facts	yes or no: the gene of the row starts with a prefix of the table of excluded loci (the immunoglobulin and T-cell receptor loci, which are on the panel as partners of rearrangements). A fact; the row keeps its Filter.
-{gene_list}	68	84	own	.	facts	One column per gene list of the panel block, under the name of the list: yes or no, the gene of the row is in the list. Today one list, germline_role_gene: the genes the panel design gives a role in germline predisposition.
-in_duplicated_region	69	85	own	.	facts	yes or no: the bases of the row, from Start to End, overlap a region of the table of duplicated regions of the reference (the table genomicSuperDups of the UCSC Genome Browser: copies of at least 1,000 bases that agree in 90 per cent of their bases or more). A gene family whose members are less alike is not in that table and reads no. "not assessed" when the run was given no such table. A fact for the reader; it feeds no rule, no filter and no label.
-duplicated_region_copy	70	86	own	.	facts	For a row in a duplicated region: the number of rows of that table it overlaps, and the copy most alike, with its place in bases and the share of bases in which the two agree. The missing word for a row in no such region.
-exact_allele_not_common	71	87	own	.	facts	On a row whose Filter is COMMON_POLYMORPHISM by its own Max_AF: whether the exact allele is common in the sources joined by exact allele (max_population_frequency), at the same value of the rules table. yes: listed there at or below the value; no: above it; no record: those sources do not list the allele. The missing word on every other row. A fact for the reader; the label stays as the rule gives it.
+{source}_{field}	58	74	own	.	annotation	A group of columns: for each source of the sources table that is joined by exact allele (population frequencies, ClinVar) the fields that table names, under the name <prefix>_<field>, and for a source with frequencies the highest frequency of a single population and that population.
+max_population_frequency	59	75	own	.	annotation	Highest frequency of a single population over the sources joined by exact allele. A fact for the reader: COMMON_POLYMORPHISM reads Max_AF.
+population_status	60	76	own	.	annotation	In words: listed in or absent from each source joined by exact allele, or not assessed outside the regions of an extract.
+Max_AF_Populations	61	77	own	.	annotation	The population or populations Max_AF is the frequency of, as VEP names them, joined by &. A fact for the reader; it feeds no rule and no label.
+Blacklist_Assay	62	78	own	.	filter	The assay whose samples the blacklist row that was hit was derived from (column derived_from_assay of the blacklist). A fact for the reader: a row derived from another assay says what was seen there.
+panel_label	63	79	own	.	facts	The label of the panel region the gene of the row belongs to; the missing word for a gene that is not on the panel. A fact about the place of the row; it feeds no rule, no filter and no label.
+on_panel	64	80	own	.	facts	yes or no: the gene of the row is a gene of the panel BED, aliases resolved.
+excluded_locus	65	81	own	.	facts	yes or no: the gene of the row starts with a prefix of the table of excluded loci (the immunoglobulin and T-cell receptor loci, which are on the panel as partners of rearrangements). A fact; the row keeps its Filter.
+{gene_list}	66	82	own	.	facts	One column per gene list of the panel block, under the name of the list: yes or no, the gene of the row is in the list. Today one list, germline_role_gene: the genes the panel design gives a role in germline predisposition.
+in_duplicated_region	67	83	own	.	facts	yes or no: the bases of the row, from Start to End, overlap a region of the table of duplicated regions of the reference (the table genomicSuperDups of the UCSC Genome Browser: copies of at least 1,000 bases that agree in 90 per cent of their bases or more). A gene family whose members are less alike is not in that table and reads no. "not assessed" when the run was given no such table. A fact for the reader; it feeds no rule, no filter and no label.
+duplicated_region_copy	68	84	own	.	facts	For a row in a duplicated region: the number of rows of that table it overlaps, and the copy most alike, with its place in bases and the share of bases in which the two agree. The missing word for a row in no such region.
+exact_allele_not_common	69	85	own	.	facts	On a row whose Filter is COMMON_POLYMORPHISM by its own Max_AF: whether the exact allele is common in the sources joined by exact allele (max_population_frequency), at the same value of the rules table. yes: listed there at or below the value; no: above it; no record: those sources do not list the allele. The missing word on every other row. A fact for the reader; the label stays as the rule gives it.

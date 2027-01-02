@@ -1,11 +1,11 @@
-// The annotated small-variant table: the callers' fields, VEP, ANNOVAR and
-// CAVA of the same records merged into the columns of the targeted
+// The annotated small-variant table: the callers' fields, VEP and CAVA
+// of the same records merged into the columns of the targeted
 // pipeline, followed by this pipeline's own columns
 // (bin/merge_variant_annotations.py). One row per record, none removed; the
 // step fails unless as many rows come out as records went in.
 //
-// Which column stands where is the column table; the names of ANNOVAR's
-// columns, the prefixes and the words are rows of the rules table; the
+// Which column stands where is the column table; the prefixes of the
+// identifiers and the words are rows of the rules table; the
 // order of severity by which a consequence is chosen is the severity table.
 
 process MERGE_VARIANT_ANNOTATIONS {
@@ -14,8 +14,7 @@ process MERGE_VARIANT_ANNOTATIONS {
     conda    params.conda_awgs_sv
 
     input:
-    tuple val(meta), path(vep_vcf), path(vep_tbi), path(annovar), path(annovar_tables),
-          path(cava_vcf), path(cava_tbi)
+    tuple val(meta), path(vep_vcf), path(vep_tbi), path(cava_vcf), path(cava_tbi)
     path  callers_table
     path  sources_table
     path  rules
@@ -37,8 +36,6 @@ process MERGE_VARIANT_ANNOTATIONS {
     merge_variant_annotations.py \\
         --sample         ${meta.id} \\
         --vep-vcf        ${vep_vcf} \\
-        --annovar        ${annovar} \\
-        --annovar-tables ${annovar_tables} \\
         --cava-vcf       ${cava_vcf} \\
         --callers-table  ${callers_table} \\
         --sources-table  ${sources_table} \\

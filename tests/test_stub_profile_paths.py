@@ -42,7 +42,7 @@ def opened_by(code):
     return found
 
 
-def problems(config, code, listed, exists):
+def problems(config, code, exists):
     """One line for each parameter that would reach outside the repository."""
     head, body = split_config(config)
     server = {name for name, _ in SERVER_PATH.findall(head)}
@@ -55,9 +55,8 @@ def problems(config, code, listed, exists):
             out.append(f"{name}: a path of the server, not set in the stub profile")
             continue
         for rest in sorted(rests):
-            names = [rest] if "${" not in rest else ["/" + entry for entry in listed]
-            out += [f"{name}: {stub[name]}{end} is not in the repository"
-                    for end in names if not exists(stub[name] + end)]
+            if not exists(stub[name] + rest):
+                out.append(f"{name}: {stub[name]}{rest} is not in the repository")
     return out
 
 
@@ -66,8 +65,6 @@ def main():
     code = "\n".join(path.read_text() for folder in ("workflows", "subworkflows", "modules")
                      for path in sorted((REPO / folder).rglob("*.nf")))
     code += (REPO / "main.nf").read_text()
-    table = [line.split("\t")[0] for line in (REPO / "assets/annovar_files.tsv").read_text().splitlines()
-             if line and not line.startswith("#")][1:]
     there = lambda path: (REPO / path).exists()
     failed = 0
 
@@ -76,7 +73,7 @@ def main():
         failed += not right
         print(("ok    " if right else "FAIL  ") + what)
 
-    found = problems(config, code, table, there)
+    found = problems(config, code, there)
     for line in found:
         print("      " + line)
     check("every file the workflow opens is in the repository under the stub profile", not found)
@@ -88,9 +85,9 @@ def main():
     for line in lines:
         name = line.split("=")[0].split(".")[1].strip()
         check(f"without {name} in the profile the test fails",
-              any(text.startswith(name + ":") for text in problems(config.replace(line + "\n", ""), code, table, there)))
+              any(text.startswith(name + ":") for text in problems(config.replace(line + "\n", ""), code, there)))
     check("a listed file without its stand-in is found",
-          bool(problems(config, code, table + ["not_there"], there)))
+          bool(problems(config, code, lambda path: there(path) and not path.endswith("MD5SUMS.txt"))))
     print("FAILED" if failed else "all checks passed")
     return 1 if failed else 0
 

@@ -28,9 +28,6 @@ program	runIchorCNA.R	0.4.0	ichorcna_run_script	26e2a6f25fa11fc27d6d4e2a3878e6cc
 clone	oncovi	4 June 2025	oncovi_dir	4363bdb062d9cbbed98b3ace508d36a5a98206a3
 clone	sparsh	v1.1.0	sparsh_dir	ef4b8c069dd32141e2a1d63cfdd068c261961dd6
 clone	sparsh_multiome	v0.7.1	sparsh_multiome_dir	a34157085de3150e9fe0df444768e59c75ac53dd
-tool	annovar	2022-08-02	-	-
-tool	annovar_files	13 file(s), 28941972076 bytes, checksums verified against annovar_files.tsv	-	-
-tool	annovar_protocol	refGene:g,cosmic103:f,gnomad211_exome:f,clinvar_20220320:f,avsnp150:f	-	-
 tool	bcftools	1.23.1	-	-
 tool	cava	2.0.15	-	-
 tool	cava_catalogue	CAVA_MANE_1.5_GRCh38_REFSEQ.gz	-	-

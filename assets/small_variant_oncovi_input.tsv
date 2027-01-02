@@ -39,7 +39,7 @@ gnomADg_EAS_AF	gnomadg_AF_eas	.	.	As above.
 gnomADg_NFE_AF	gnomadg_AF_nfe	.	.	As above.
 gnomADg_AMR_AF	gnomadg_AF_amr	.	.	As above.
 gnomADg_SAS_AF	gnomadg_AF_sas	.	.	As above.
-ClinVar_germline	ClinVar	.	ClinVar	The same column. Its content differs: here the classification of the ClinVar file joined by exact allele, there that of ANNOVAR's ClinVar table (rules table, rule annotation, key clinvar_column).
+ClinVar_germline	ClinVar	.	ClinVar	The same column. Its content differs: here the classification of the ClinVar file joined by exact allele, there that of ANNOVAR's ClinVar table of March 2022 (rules table, rule annotation, key clinvar_column).
 ClinVar_germline_ReviewStatus	clinvar_CLNREVSTAT	.	.	The targeted pipeline leaves the review status empty.
 phyloP100way_vertebrate_rankscore	.	.	.	.
 phastCons100way_vertebrate_rankscore	.	.	.	.

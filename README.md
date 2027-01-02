@@ -38,7 +38,7 @@ sample sheet
 |---|---|
 | **Structural variants** | Sniffles2, cuteSV, Severus and SAVANA, merged with SURVIVOR; nanomonsv confirms and gates nothing. Named pairs come from a dictionary, promiscuous genes from a table of anchors that are reported whatever the partner is, deletions of single genes from a table of their own. An anchor of an enhancer also fires in a window outside the gene. Every junction keeps its reads, its molecules and its callers. |
 | **Copy number and ploidy** | A fit of ploidy, purity and allele state over the whole genome. It gives a set of hypotheses, each a complete result with its own karyotype line in ISCN form, and a rule picks the one to start from; the reader can name another. Beside it: every gene and exon of the panel from depth on target, and ichorCNA as a second opinion at a ploidy of 2. |
-| **Small variants** | The union of ClairS-TO, DeepSomatic and Clair3. Listed positions with a copy elsewhere in the reference are counted in both places, because part of their reads lies on the copy. VEP, ANNOVAR, CAVA, gnomAD and ClinVar annotate them; VariantValidator writes the names; OncoVI counts points of oncogenicity. The rules follow the laboratory's targeted pipeline. When the report is built, GeneBe, CancerVar, OncoKB and MobiDetails can be asked. |
+| **Small variants** | The union of ClairS-TO, DeepSomatic and Clair3. Listed positions with a copy elsewhere in the reference are counted in both places, because part of their reads lies on the copy. VEP, CAVA, gnomAD and ClinVar annotate them; VariantValidator writes the names; OncoVI counts points of oncogenicity. The rules follow the laboratory's targeted pipeline. When the report is built, GeneBe, CancerVar, OncoKB and MobiDetails can be asked. |
 | **Germline** | Clair3 with phasing. Candidates in the germline genes of the panel, with the copy state of the place in the leukaemia beside them. A switch turns the table off (`--germline_disclosure false`). |
 | **Pharmacogenomics** | 42 entries of the panel. PharmCAT reads the genes that have star alleles; the other entries are read position by position. Each result says what it means, for which genotype and from which source. A position without enough reads says "not assessed" and is never taken as normal. |
 | **Methylation classifiers** | SPARSH 1.1.0 and SPARSH multiome 0.7.1, both off by default (`--sparsh`, `--sparsh_multiome`). Both are pinned to a commit and their weights to checksums. With the second come predicted expression, signatures and three outside classifiers (AMLmapR, ALLCatchR2, MD-ALL). Research use only: no other step reads them. |
@@ -138,7 +138,7 @@ pipeline it can do so only when the copy was made with `bin/pipeline_commit.py r
 **The absolute paths in these files (`/goast/...`, `/home/hemat/...`) are settings of this laboratory's
 server.** They lead to nothing elsewhere. On another machine, give each reference and tool its own path with
 `--<name> <value>` or in a configuration file of your own (`-c my.config`). The large resources (genomes, model
-weights, gnomAD, ClinVar, the VEP cache, ANNOVAR) are not part of this repository, and some have licences of
+weights, gnomAD, ClinVar, the VEP cache) are not part of this repository, and some have licences of
 their own.
 
 **Nothing clinical is in the code.** No gene, coordinate or known mutation stands in a script; a gate

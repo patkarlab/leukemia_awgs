@@ -24,8 +24,6 @@ include { DEEPSOMATIC         } from '../../modules/local/deepsomatic.nf'
 include { UNION_SMALL_VARIANTS } from '../../modules/local/union_small_variants.nf'
 include { JOIN_ADJACENT_VARIANTS } from '../../modules/local/join_adjacent_variants.nf'
 include { VEP_SMALL_VARIANTS   } from '../../modules/local/vep_small_variants.nf'
-include { CHECK_ANNOVAR_FILES  } from '../../modules/local/check_annovar_files.nf'
-include { ANNOVAR_SMALL_VARIANTS } from '../../modules/local/annovar_small_variants.nf'
 include { CAVA_SMALL_VARIANTS  } from '../../modules/local/cava_small_variants.nf'
 include { MERGE_VARIANT_ANNOTATIONS } from '../../modules/local/merge_variant_annotations.nf'
 include { FILTER_SMALL_VARIANTS } from '../../modules/local/filter_small_variants.nf'
@@ -39,7 +37,6 @@ include { CHECK_EXPECTED_VARIANTS } from '../../modules/local/check_expected_var
 include { GERMLINE_CANDIDATES } from '../../modules/local/germline_candidates.nf'
 include { panelPath; panelTable } from './utils.nf'
 include { focalTargets        } from './utils.nf'
-include { annovarFiles        } from './utils.nf'
 include { hotspotsOf          } from './utils.nf'
 
 workflow HG38_TRACK {
@@ -196,7 +193,7 @@ workflow HG38_TRACK {
 
         // The path of the targeted pipeline on the records of the union,
         // step after step as there: single-base neighbours on the same
-        // molecules joined; VEP, ANNOVAR and CAVA on the joined records,
+        // molecules joined; VEP and CAVA on the joined records,
         // and their answers in one table; the filter with its labels;
         // rows for listed alleles at a locus that has a copy in the
         // reference; VariantValidator's names and OncoVI's points on the
@@ -230,27 +227,15 @@ workflow HG38_TRACK {
             )
             ch_joined = JOIN_ADJACENT_VARIANTS.out.vcf
 
-            // The three annotation tools on the joined records. The files
-            // of ANNOVAR are those its pin lists; they are looked up, and
-            // compared with the pin once, only in a run that has a sample
-            // on such a panel.
+            // The two annotation tools on the joined records.
             VEP_SMALL_VARIANTS(
                 ch_joined.map { meta, vcf, tbi ->
                     tuple(meta, vcf, tbi, file(panelPath(meta, 'hg38'), checkIfExists: true)) },
                 sources
             )
-            ch_annovar_scripts = ch_joined.first().map { _row -> annovarFiles('scripts') }
-            ch_annovar_tables  = ch_joined.first().map { _row -> annovarFiles('tables') }
-            CHECK_ANNOVAR_FILES(ch_annovar_scripts, ch_annovar_tables,
-                                file(params.annovar_files_table, checkIfExists: true))
-            ANNOVAR_SMALL_VARIANTS(ch_joined, ch_annovar_scripts, ch_annovar_tables,
-                                   CHECK_ANNOVAR_FILES.out.checked)
             CAVA_SMALL_VARIANTS(ch_joined, file(params.cava_dir, checkIfExists: true), fasta, fai)
             MERGE_VARIANT_ANNOTATIONS(
-                VEP_SMALL_VARIANTS.out.vcf
-                    .join(ANNOVAR_SMALL_VARIANTS.out.table,  by: 0)
-                    .join(ANNOVAR_SMALL_VARIANTS.out.tables, by: 0)
-                    .join(CAVA_SMALL_VARIANTS.out.vcf,       by: 0),
+                VEP_SMALL_VARIANTS.out.vcf.join(CAVA_SMALL_VARIANTS.out.vcf, by: 0),
                 callers, sources, rules,
                 file(params.small_variant_consequence_severity, checkIfExists: true),
                 columns

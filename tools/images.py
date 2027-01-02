@@ -298,7 +298,7 @@ def steps():
     inside, usual = named(config, "container"), re.search(r"^    container = (\S+)", config, re.M)[1]
     table_rows = software_record.read_table(REPO / "assets/software.tsv")
     env = {r["parameter"]: r["name"] for r in table_rows if r["kind"] == "environment"}
-    fixed = {r["parameter"] for r in table_rows if r["kind"] in ("environment", "program", "clone")} | {"annovar_dir"}
+    fixed = {r["parameter"] for r in table_rows if r["kind"] in ("environment", "program", "clone")}
     rows = []
     for path in sorted((REPO / "modules").rglob("*.nf")):
         for name, body in re.findall(r"^process (\w+) *\{(.*?)(?=^process |\Z)", path.read_text(encoding="utf-8"), re.S | re.M):

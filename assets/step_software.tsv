@@ -6,11 +6,9 @@
 step	environment	own_image	fixed_places	image
 ALLELE_MOLECULES	awgs_sv	none	none	awgs_sv
 ANNOTATE_AL_FUSIONS	awgs_sv	none	none	awgs_sv
-ANNOVAR_SMALL_VARIANTS	awgs_sv	none	none	awgs_sv
 AUGMENT_SV_SUPPORT	awgs_sv	none	none	awgs_sv
 BASECALLING	awgs_sv	none	none	awgs_sv
 CAVA_SMALL_VARIANTS	awgs_sv	cava	none	cava
-CHECK_ANNOVAR_FILES	awgs_sv	none	none	awgs_sv
 CHECK_EXPECTED_VARIANTS	awgs_sv	none	none	awgs_sv
 CLAIR3_PHASED	awgs_sv	clair3	none	clair3
 CLAIR3_REFERENCE_CALLS	awgs_sv	clair3	none	clair3

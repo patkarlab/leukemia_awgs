@@ -805,8 +805,8 @@ variants_pass|variants_all|germline_candidates	Protein_position	540	Protein posi
 variants_pass|variants_all|germline_candidates	Amino_acids	550	Amino acids	no	no	result	none	Reference and changed amino acids (VEP).
 variants_pass|variants_all|germline_candidates	MANE_PLUS_CLINICAL	560	MANE Plus Clinical	no	no	result	none	The matching RefSeq transcript when the chosen transcript is MANE Plus Clinical (VEP).
 variants_pass|variants_all|germline_candidates	Canonical	570	Canonical	no	no	result	none	Whether the chosen transcript is the canonical one (VEP).
-variants_pass|variants_all|germline_candidates	rsID	572	dbSNP	no	no	result	none	dbSNP identifier.
-variants_pass|variants_all|germline_candidates	COSMIC_ID	574	COSMIC	no	yes	result	none	COSMIC identifiers: ANNOVAR's when it gives one, otherwise those among VEP's existing variation.
+variants_pass|variants_all|germline_candidates	rsID	572	dbSNP	no	no	result	none	dbSNP identifiers among VEP's existing variation: those that begin with rs.
+variants_pass|variants_all|germline_candidates	COSMIC_ID	574	COSMIC	no	yes	result	none	COSMIC identifiers among VEP's existing variation: those that begin with COSV, COSM or COSN.
 variants_pass|variants_all|germline_candidates	SIFT	576	SIFT	no	no	result	none	SIFT prediction and score (VEP).
 variants_pass|variants_all|germline_candidates	PolyPhen	578	PolyPhen	no	no	result	none	PolyPhen prediction and score (VEP).
 variants_pass|variants_all|germline_candidates	AF_1KG	580	1000 Genomes (VEP)	no	no	result	none	1000 Genomes allele frequency (VEP).
@@ -827,8 +827,6 @@ variants_pass|germline_candidates	HGVS_ITD	644	Duplication, genomic description	
 variants_pass|germline_candidates	Confirmed_by_duplication_caller	646	Confirmed by the duplication caller	no	no	result	none	On the row written for a call of the duplications table: its callers. On a row of the general callers that describes the same duplication: those callers, then the label, place and length of the duplication row it is the same event as, so that the two rows read as one event. The targeted pipeline names one gene in this column's name.
 variants_pass|variants_all|germline_candidates	duplicated_region_copy	648	Duplicated region, the copy	no	no	result	none	For a row in a duplicated region: the number of rows of that table it overlaps, and the copy most alike, with its place in bases and the share of bases in which the two agree. The missing word for a row in no such region.
 variants_pass|germline_candidates	OncoVI_Score	650	OncoVI points	no	no	result	none	OncoVI's points.
-variants_pass|variants_all|germline_candidates	ClinVar_ANNOVAR	652	ClinVar (ANNOVAR's table)	no	no	result	none	Classification in ANNOVAR's ClinVar table, the value the targeted pipeline reads for ClinVar. No rule reads it here.
-variants_pass|variants_all|germline_candidates	COSMIC_ANNOVAR	654	COSMIC (ANNOVAR's table)	no	no	result	none	The cell of ANNOVAR's COSMIC table for the allele, as ANNOVAR writes it.
 variants_pass|variants_all|germline_candidates	CAVA_CSN	656	CAVA description	no	no	result	none	CAVA's description of the change on the MANE RefSeq transcript.
 variants_pass|variants_all|germline_candidates	CAVA_HGVSc	657	Coding change (CAVA)	no	yes	result	none	Coding change by CAVA.
 variants_pass|variants_all|germline_candidates	CAVA_HGVSp	658	Protein change (CAVA)	no	yes	result	none	Protein change by CAVA.

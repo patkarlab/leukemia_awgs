@@ -3,7 +3,7 @@
 test_merge_variant_annotations.py
 
 Tests bin/merge_variant_annotations.py, which merges the callers' fields,
-VEP, ANNOVAR and CAVA of the same records into the annotated small-variant
+VEP and CAVA of the same records into the annotated small-variant
 table, and the two modules of the step (VEP with the targeted pipeline's
 options; the merge).
 
@@ -36,18 +36,16 @@ The callers
                                           counts
   6. the notes of joined records          joined record and component, in
                                           the targeted pipeline's form
-ANNOVAR and the exact-allele sources
-------------------------------------
-  7. COSMIC identifier                    ANNOVAR's cell when it is an
-                                          identifier; else those of VEP's
-                                          existing variation; else none
+Identifiers and the exact-allele sources
+----------------------------------------
+  7. COSMIC and dbSNP identifiers         the names of VEP's existing
+                                          variation that begin with a
+                                          prefix of the rules table, each
+                                          kind in its column and no other
+                                          name in either; else none
   8. ClinVar                              from the source joined by exact
-                                          allele; ANNOVAR's beside it
-  9. dbSNP identifier, gene, consequence  ANNOVAR's identifier; VEP's
-                                          existing variation when ANNOVAR
-                                          has no row; ANNOVAR's gene and
-                                          consequence only when VEP gave
-                                          none
+                                          allele
+  9. VEP gave nothing                     no gene, no consequence
  10. population columns                   highest single population and its
                                           name; listed, absent, fails its
                                           filter, not looked up
@@ -69,11 +67,9 @@ The table
  15. rows                                 one per record in the order of
                                           the call file; no empty cell; the
                                           head lines
- 16. what stops the script                no VEP annotation; a column of
-                                          ANNOVAR named in the rules is not
-                                          there; CAVA lacks a record; the
-                                          ClinVar field is not in the call
-                                          file
+ 16. what stops the script                no VEP annotation; CAVA lacks a
+                                          record; the ClinVar field is not
+                                          in the call file
 The modules and the parameter
 -----------------------------
  17. the VEP step                         the targeted pipeline's options;
@@ -124,9 +120,6 @@ INFO_IDS = (["CALLERS", "CALLED_BY", "N_CALLED"]
             + ["MNV_OF", "MNV_EVIDENCE", "MNV_READS", "MNV_PARENT",
                "pg_FILTER", "pg_AF", "pg_AF_one", "pg_AF_two", "pg_COVERED",
                "pe_FILTER", "pe_AF", "pe_AF_one", "pe_COVERED", "clinvar_ID", "clinvar_CLNSIG"])
-ANNOVAR_COLUMNS = ["chrom", "pos", "ref", "alt", "annovar_Chr", "annovar_Start", "annovar_End",
-                   "annovar_Ref", "annovar_Alt", "Func.refGene", "Gene.refGene",
-                   "ExonicFunc.refGene", "cosmic103", "CLNSIG", "avsnp150"]
 
 
 def check(name, ok, detail=""):
@@ -172,7 +165,6 @@ RECORDS = [
                     SIFT="tolerated(1)", PolyPhen="benign(0)", HGVSg="chrT:g.100A>G",
                     AF="0.1", gnomADe_AF="0.2", gnomADg_AF="0.3", MAX_AF="0.4",
                     MAX_AF_POPS="gnomADe_XYZ&XYZ")],
-         annovar=["exonic", "GENEA", "synonymous SNV", "COSV111", "Likely_benign", "rs10"],
          cava=["CAVA_TRANSCRIPT=NM_900002.1:NM_900001.2", "CAVA_GENE=GENEB:GENEA",
                "CAVA_CSN=c.1A>G_p.Met1Val:c.5A>G_p.Lys2%3D",
                "CAVA_CLASS=NSY:SY", "CAVA_SO=missense_variant:synonymous_variant",
@@ -188,8 +180,7 @@ RECORDS = [
                     SYMBOL="GENEA", Feature="TX4", HGVSp="TP4.1:p.Arg10Gln"),
               block(Consequence="missense_variant", IMPACT="MODERATE", SYMBOL="GENEA",
                     Feature="TX5", HGVSp="TP5.1:p.Arg10Trp", PICK="1",
-                    Existing_variation="rs2&COSV222&COSM33")],
-         annovar=["exonic", "GENEA", "nonsynonymous SNV", "3", ".", "."],
+                    Existing_variation="rs2&COSV222&CM900&COSM33&rs3")],
          cava=["CAVA_TRANSCRIPT=NM_900003.1", "CAVA_CSN=c.29G>A_p.Arg10Gln", "CAVA_CLASS=NSY",
                "CAVA_SO=missense_variant", "CAVA_IMPACT=2", "CAVA_ALTANN=.",
                "CAVA_HGVSc=NC_900000.1(NM_900003.1):c.29G>A", "CAVA_HGVSp=NP_900003.1:p.(Arg10Gln)"]),
@@ -202,7 +193,6 @@ RECORDS = [
               block(Consequence="stop_gained", IMPACT="HIGH", SYMBOL="GENEA", Feature="TX9",
                     HGVSc="TX9.3:c.7C>T", HGVSp="TP9.1:p.Gln3Ter", BIOTYPE="made_up"),
               block(Consequence="stop_gained", IMPACT="HIGH", SYMBOL="GENEB", Feature="TX8")],
-         annovar=["exonic", "GENEA", "stopgain", ".", ".", "."],
          cava=["CAVA_TRANSCRIPT=NM_900005.1:TX9.1", "CAVA_CSN=c.1C>T:c.7C>T_p.Gln3X",
                "CAVA_CLASS=5PU:SG", "CAVA_SO=x:stop_gained", "CAVA_IMPACT=3:1",
                "CAVA_ALTANN=.:.", "CAVA_HGVSc=odd_shape", "CAVA_HGVSp=.:NP_900009.1:p.(Gln3Ter)"]),
@@ -214,46 +204,44 @@ RECORDS = [
          + caller("cc", verdict="RefCall", depth=50, reads=20, fraction=0.4)
          + ["pg_FILTER=AS_VQSR", "pg_AF=0.01", "pg_AF_one=0.01", "pg_COVERED", "pe_COVERED"],
          csq=[block(Consequence="intron_variant", IMPACT="MODIFIER", SYMBOL="GENEA", Feature="TX3")],
-         annovar=["intronic", "GENEA", ".", ".", ".", "."],
          cava=[]),
     # 5: equal alternate reads: the first of the callers table; fraction from reads and depth
     dict(pos=500, ref="G", alt="C",
          info=called(["CallerA", "CallerC"], ["CallerA", "CallerC"])
          + caller("ca", depth=36, reads=9, fraction=".") + caller("cc", depth=20, reads=9, fraction=0.45),
          csq=[block(Consequence="intron_variant", IMPACT="MODIFIER", SYMBOL="GENEA", Feature="TX3")],
-         annovar=["intronic", "GENEA", ".", ".", ".", "."],
          cava=["CAVA_TRANSCRIPT=NM_900006.1:NM_900007.1", "CAVA_CSN=c.1-5G>C:c.9G>C",
                "CAVA_CLASS=INT:NSY", "CAVA_SO=intron_variant:missense_variant",
                "CAVA_IMPACT=3:2", "CAVA_ALTANN=.:.",
                "CAVA_HGVSc=NC_900000.1(NM_900006.1):c.1-5G>C:NC_900000.1(NM_900007.1):c.9G>C",
                "CAVA_HGVSp=.:NP_900007.1:p.(Asp3His)"]),
-    # 6: no caller calls it; ANNOVAR has no row
+    # 6: no caller calls it
     dict(pos=600, ref="C", alt="A",
          info=called(["CallerC"], []) + caller("cc", verdict="RefCall", reads=3),
          csq=[block(Consequence="intron_variant", IMPACT="MODIFIER", SYMBOL="GENEA", Feature="TX3",
                     Existing_variation="rs66&COSV9")],
-         annovar=None, cava=[]),
+         cava=[]),
     # 7 and 8: a joined record and its component
     dict(pos=700, ref="AC", alt="GT",
          info=ONE + ["MNV_OF=700,701", "MNV_EVIDENCE=READS(5_of_6)|PHASE_SET", "MNV_READS=5,6,9"],
          csq=[block(Consequence="missense_variant", IMPACT="MODERATE", SYMBOL="GENEA", Feature="TX3")],
-         annovar=["exonic", "GENEA", "nonsynonymous SNV", ".", ".", "."], cava=[]),
+         cava=[]),
     dict(pos=700, ref="A", alt="G",
          info=ONE + ["MNV_PARENT=chrT:700:AC:GT"],
          csq=[block(Consequence="missense_variant", IMPACT="MODERATE", SYMBOL="GENEA", Feature="TX3")],
-         annovar=["exonic", "GENEA", "nonsynonymous SNV", ".", ".", "."], cava=[]),
-    # 9: VEP gave nothing: ANNOVAR's gene and consequence
+         cava=[]),
+    # 9: VEP gave nothing
     dict(pos=900, ref="T", alt="C", info=ONE, csq=None,
-         annovar=["exonic", "GENEC", "nonsynonymous SNV", ".", ".", "rs90"], cava=[]),
+         cava=[]),
     # 10: a later position that a sort by text would put before 200
     dict(pos=1000, ref="A", alt="T", info=ONE,
          csq=[block(Consequence="intergenic_variant", IMPACT="MODIFIER", Feature_type="")],
-         annovar=["intergenic", "NONE", ".", ".", ".", "."], cava=[]),
+         cava=[]),
 ]
 
 
 def write_inputs(folder, records=RECORDS, csq_header=True, info_ids=INFO_IDS,
-                 annovar_columns=ANNOVAR_COLUMNS, cava_leave_out=()):
+                 cava_leave_out=()):
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     head = ["##fileformat=VCFv4.2", "##source=constructed",
@@ -264,7 +252,7 @@ def write_inputs(folder, records=RECORDS, csq_header=True, info_ids=INFO_IDS,
         head.append('##INFO=<ID=CSQ,Number=.,Type=String,Description="Consequence annotations '
                     'from Ensembl VEP. Format: %s">' % "|".join(CSQ))
     head.append("#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO")
-    vep, cava, annovar = list(head), list(head), ["\t".join(annovar_columns)]
+    vep, cava = list(head), list(head)
     for number, record in enumerate(records):
         cells = ["chrT", str(record["pos"]), ".", record["ref"], record["alt"], ".", "."]
         info = list(record["info"])
@@ -272,17 +260,8 @@ def write_inputs(folder, records=RECORDS, csq_header=True, info_ids=INFO_IDS,
             info + (["CSQ=" + ",".join(record["csq"])] if record["csq"] else []))]))
         if number not in cava_leave_out:
             cava.append("\t".join(cells + [";".join(info + record["cava"])]))
-        if record["annovar"] is not None:
-            row = dict(zip(ANNOVAR_COLUMNS,
-                           ["chrT", str(record["pos"]), record["ref"], record["alt"],
-                            "chrT", str(record["pos"]), str(record["pos"]), record["ref"],
-                            record["alt"]] + record["annovar"]))
-            annovar.append("\t".join(row[name] for name in annovar_columns))
     (folder / "vep.vcf").write_text("\n".join(vep) + "\n")
     (folder / "cava.vcf").write_text("\n".join(cava) + "\n")
-    (folder / "annovar.tsv").write_text("\n".join(annovar) + "\n")
-    (folder / "annovar_tables.tsv").write_text(
-        "table\tkind\tfile\tbytes\tlast_changed\ntabA\tg\tbld_tabA.txt\t12\t2020-01-02\n")
     (folder / "callers.tsv").write_text("\n".join(CALLERS) + "\n")
     (folder / "sources.tsv").write_text("\n".join(SOURCES) + "\n")
     return folder
@@ -291,8 +270,7 @@ def write_inputs(folder, records=RECORDS, csq_header=True, info_ids=INFO_IDS,
 def run(folder):
     folder = Path(folder)
     done = subprocess.run(
-        [PY, str(SCRIPT), "--sample", "CASE", "--vep-vcf", "vep.vcf", "--annovar", "annovar.tsv",
-         "--annovar-tables", "annovar_tables.tsv", "--cava-vcf", "cava.vcf",
+        [PY, str(SCRIPT), "--sample", "CASE", "--vep-vcf", "vep.vcf", "--cava-vcf", "cava.vcf",
          "--callers-table", "callers.tsv", "--sources-table", "sources.tsv",
          "--rules", str(ASSETS / "small_variant_rules.tsv"),
          "--severity", str(ASSETS / "small_variant_consequence_severity.tsv"),
@@ -384,26 +362,21 @@ def main():
               and r8["MNV_Note"] == "component of chrT:700:AC:GT" and r1["MNV_Note"] == ".",
               r7["MNV_Note"] + " / " + r8["MNV_Note"])
 
-        print("ANNOVAR and the exact-allele sources")
-        check("7 the COSMIC identifier: ANNOVAR's cell when it is an identifier, else those "
-              "of VEP's existing variation, else none",
-              (r1["COSMIC_ID"], r1["COSMIC_ANNOVAR"]) == ("COSV111", "COSV111")
-              and (r2["COSMIC_ID"], r2["COSMIC_ANNOVAR"]) == ("COSV222&COSM33", "3")
-              and r3["COSMIC_ID"] == "." and r6["COSMIC_ID"] == "COSV9",
-              "%s %s %s" % (r1["COSMIC_ID"], r2["COSMIC_ID"], r3["COSMIC_ID"]))
-        check("8 ClinVar is that of the source joined by exact allele; ANNOVAR's stands "
-              "beside it",
-              (r1["ClinVar"], r1["ClinVar_ANNOVAR"], r1["clinvar_ID"]) == ("Benign",
-                                                                             "Likely_benign", "77")
-              and (r2["ClinVar"], r2["ClinVar_ANNOVAR"]) == (".", "."),
-              "%s %s" % (r1["ClinVar"], r1["ClinVar_ANNOVAR"]))
-        check("9 the dbSNP identifier is ANNOVAR's, VEP's existing variation when ANNOVAR has "
-              "no row; ANNOVAR's gene and consequence only when VEP gave none",
-              r1["rsID"] == "rs10" and r2["rsID"] == "." and r6["rsID"] == "rs66&COSV9"
-              and (r9["Gene"], r9["Consequence"], r9["rsID"], r9["IMPACT"])
-              == ("GENEC", "nonsynonymous SNV", "rs90", ".")
-              and r1["Gene"] == "GENEA" and r10["Gene"] == ".",
-              "%s %s %s" % (r6["rsID"], r9["Gene"], r9["Consequence"]))
+        print("Identifiers and the exact-allele sources")
+        check("7 the COSMIC and the dbSNP identifiers are the names of VEP's existing variation "
+              "that begin with a prefix of their own, each in its column, no other name in "
+              "either, and none where there is none",
+              [(r["COSMIC_ID"], r["rsID"]) for r in (r1, r2, r3, r6, r9)]
+              == [("COSV222", "rs1"), ("COSV222&COSM33", "rs2&rs3"), (".", "."),
+                  ("COSV9", "rs66"), (".", ".")]
+              and r2["Existing_variation"] == "rs2&COSV222&CM900&COSM33&rs3",
+              "%s %s" % (r2["COSMIC_ID"], r2["rsID"]))
+        check("8 ClinVar is that of the source joined by exact allele",
+              (r1["ClinVar"], r1["clinvar_ID"]) == ("Benign", "77") and r2["ClinVar"] == ".",
+              r1["ClinVar"])
+        check("9 a record VEP gave nothing has no gene and no consequence, and keeps its row",
+              (r9["Gene"], r9["Consequence"], r9["IMPACT"], r9["VEP_Transcripts"]) == (".",) * 4
+              and r1["Gene"] == "GENEA" and r10["Gene"] == ".", r9["Gene"])
         check("10 population columns: the highest single population and its name; listed, "
               "absent, fails its filter, not looked up",
               (r1["pg_highest_population_AF"], r1["pg_highest_population"],
@@ -469,7 +442,7 @@ def main():
               and not any("{" in name for name in names) and len(set(names)) == len(names),
               str(own))
         check("15 one row per record in the order of the call file; no empty cell; the head "
-              "lines give the sources, VEP, ANNOVAR's tables and the rule of the choice",
+              "lines give the sources, VEP and the rule of the choice; nothing of ANNOVAR",
               [(r["Start"], r["Ref"]) for r in rows]
               == [(str(rec["pos"]), rec["ref"]) for rec in RECORDS]
               and all(len(cells) == len(names) and all(cell != "" for cell in cells)
@@ -477,23 +450,19 @@ def main():
               and (r4["End"], r7["End"], r1["Sample"], r1["Chr"]) == ("400", "701", "CASE", "chrT")
               and any("variant_source=" in note for note in result["notes"])
               and any(note.startswith("# VEP=") for note in result["notes"])
-              and any("ANNOVAR table tabA (g): bld_tabA.txt" in note for note in result["notes"])
+              and not any("ANNOVAR" in line.upper() for line in result["notes"] + names)
               and any("MANE Select" in note for note in result["notes"]),
               str(result["notes"]))
 
         stops = {
             "no_csq": run(write_inputs(tmp / "no_csq", csq_header=False)),
-            "column": run(write_inputs(tmp / "column", annovar_columns=[
-                name for name in ANNOVAR_COLUMNS if name != "CLNSIG"])),
             "cava": run(write_inputs(tmp / "cava", cava_leave_out=(2,))),
             "clinvar": run(write_inputs(tmp / "clinvar", info_ids=[
                 name for name in INFO_IDS if name != "clinvar_CLNSIG"])),
         }
-        check("16 the script stops without a VEP annotation, when a column of ANNOVAR named "
-              "in the rules is not there, when CAVA lacks a record, and when the ClinVar "
-              "field is not in the call file",
+        check("16 the script stops without a VEP annotation, when CAVA lacks a record, and "
+              "when the ClinVar field is not in the call file",
               all(stop["code"] == 1 and "ERROR" in stop["stderr"] for stop in stops.values())
-              and "CLNSIG" in stops["column"]["stderr"]
               and "chrT:300" in stops["cava"]["stderr"]
               and "clinvar_CLNSIG" in stops["clinvar"]["stderr"],
               " | ".join(stop["stderr"][-160:] for stop in stops.values()))
@@ -515,11 +484,11 @@ def main():
           and re.search(r"^\s*vep_transcript_filter\s*=\s*'[^']+'\s*$", config, re.M) is not None)
     merge = (MODULES / "merge_variant_annotations.nf").read_text() \
         if (MODULES / "merge_variant_annotations.nf").is_file() else ""
-    check("18 the merge step calls the script with the three annotations and the five "
+    check("18 the merge step calls the script with the two annotations and the five "
           "tables, names the script it imports, compares rows with records and has a stub",
           "merge_variant_annotations.py" in merge and "small_variant_assets.py" in merge
           and all(option in merge for option in (
-              "--vep-vcf", "--annovar ", "--annovar-tables", "--cava-vcf", "--callers-table",
+              "--vep-vcf", "--cava-vcf", "--callers-table",
               "--sources-table", "--rules", "--severity", "--columns"))
           and "n_in + 1" in merge and "stub:" in merge and "versions.yml" in merge)
     return finish()

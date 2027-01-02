@@ -403,8 +403,8 @@ variants_pass|variants_all|germline_candidates	detail:3	Consequence (VEP); Featu
 variants_pass|variants_all|germline_candidates	detail:4	CAVA; CAVA_*	The description of CAVA on the MANE RefSeq transcript.
 variants_pass|germline_candidates	detail:5	VariantValidator; VV_*|VVTA_Version	What VariantValidator answered. It is asked for the rows of the clinical table.
 variants_pass|variants_all|germline_candidates	detail:6	Callers; Callers|Callers_With_Record|Caller_Verdicts|clair3_*|clairs_to_*|deepsomatic_*	What each caller wrote.
-variants_pass|germline_candidates	detail:7	Classification by others; ClinVar|ClinVar_ANNOVAR|COSMIC_ANNOVAR|clinvar_*|OncoVI_*	ClinVar and OncoVI.
-variants_all	detail:7	Classification by others; ClinVar|ClinVar_ANNOVAR|COSMIC_ANNOVAR|clinvar_*	ClinVar. OncoVI scores the rows of the clinical table.
+variants_pass|germline_candidates	detail:7	Classification by others; ClinVar|clinvar_*|OncoVI_*	ClinVar and OncoVI.
+variants_all	detail:7	Classification by others; ClinVar|clinvar_*	ClinVar. OncoVI scores the rows of the clinical table.
 variants_pass|variants_all|germline_candidates	detail:8	Population frequency; Max_AF|Max_AF_Populations|exact_allele_not_common|gnomAD_*|AF_1KG|max_population_frequency|population_status|gnomad*	The frequencies VEP gives, then gnomAD genomes and exomes joined by exact allele.
 variants_pass|variants_all|germline_candidates	tablets	variant_services	What the outside services say of each row, as small coloured words in its line; the number of sources that say oncogenic or pathogenic sorts the lines.
 variants_pass|germline_candidates	detail:9	Panel and pipeline; on_panel|panel_label|excluded_locus|germline_role_gene|in_duplicated_region|duplicated_region_copy|MNV_Note|Dedup_Note|Blacklist_*|Rescue_Note|HGVS_ITD|Confirmed_by_duplication_caller	Where the position lies on the panel and in the reference, and what the steps of the pipeline noted.
