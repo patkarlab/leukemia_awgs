@@ -39,6 +39,7 @@ def inUse(files) {
 process CODE_SYMBOLS {
     tag   "code"
     label 'process_low'
+    conda params.conda_awgs_sv
 
     input:
     path code_dirs,      stageAs: 'repo/*'

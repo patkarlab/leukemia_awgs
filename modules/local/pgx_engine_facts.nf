@@ -27,6 +27,8 @@ process PGX_ENGINE_FACTS {
     path "versions.yml",                                        emit: versions, topic: versions
 
     script:
+    // With -profile images the step runs in an image that holds the tool (task.container); without, it starts the tool's image itself.
+    def tool = task.container ? params.image_tool : "docker run --rm --user \$(id -u):\$(id -g) -v \$(pwd):/work -w /work ${params.pharmcat_image}"
     """
     set -euo pipefail
 
@@ -40,17 +42,16 @@ process PGX_ENGINE_FACTS {
     # version block below would not find its end.
     cat > engine_facts.sh <<'EOS'
     set -eu
-    java -jar /pharmcat/pharmcat.jar --version > /work/engine_version.txt
-    cp /pharmcat/pharmcat_positions.vcf.bgz /work/engine_positions.vcf.gz
-    printf 'gene\\tallele_definition_date\\n' > /work/engine_definitions.tsv
+    java -jar /pharmcat/pharmcat.jar --version > engine_version.txt
+    cp /pharmcat/pharmcat_positions.vcf.bgz engine_positions.vcf.gz
+    printf 'gene\\tallele_definition_date\\n' > engine_definitions.tsv
     for f in \$(unzip -Z1 /pharmcat/pharmcat.jar | grep 'definition/alleles/.*_translation.json\$'); do
         g=\$(basename "\$f" _translation.json)
         d=\$(unzip -p /pharmcat/pharmcat.jar "\$f" | grep -o '"modificationDate" *: *"[^"]*"' | head -1 | sed 's/.*: *"//; s/"\$//')
-        [ -n "\$d" ] && printf '%s\\t%s\\n' "\$g" "\$d" >> /work/engine_definitions.tsv
+        [ -n "\$d" ] && printf '%s\\t%s\\n' "\$g" "\$d" >> engine_definitions.tsv
     done
     EOS
-    docker run --rm --user \$(id -u):\$(id -g) -v \$(pwd):/work -w /work \\
-        ${params.pharmcat_image} sh /work/engine_facts.sh
+    ${tool} sh engine_facts.sh
 
     found=\$(awk '{print \$NF}' engine_version.txt | head -1)
     if [ "\$found" != "${params.pharmcat_version}" ]; then

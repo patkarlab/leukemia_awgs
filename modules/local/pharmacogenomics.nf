@@ -60,6 +60,8 @@ process PHARMACOGENOMICS {
     script:
     // calls: the phased call file with its index (the unphased one when the
     // caller wrote no phased file); gvcf: the gVCF with its index
+    // With -profile images the step runs in an image that holds the tool (task.container); without, it starts the tool's image itself.
+    def tool = task.container ? params.image_tool : "docker run --rm --user \$(id -u):\$(id -g) -v \$(pwd):/work -w /work ${params.pharmcat_image}"
     def calls_vcf = (calls instanceof List ? calls : [calls]).find { it.name.endsWith('.vcf.gz') }
     def gvcf_file = (gvcf  instanceof List ? gvcf  : [gvcf]).find  { it.name.endsWith('.gvcf.gz') }
     """
@@ -96,8 +98,7 @@ process PHARMACOGENOMICS {
     tabix -f -p vcf ${meta.id}.pgx_calls.vcf.gz
 
     # 3. The engine. Missing positions stay missing (no -0 / --missing-to-ref).
-    docker run --rm --user \$(id -u):\$(id -g) -v \$(pwd):/work -w /work \\
-        ${params.pharmcat_image} \\
+    ${tool} \\
         pharmcat_pipeline ${meta.id}.pgx_calls.vcf.gz -o ${meta.id}.pgx_engine -reporterJson \\
         > ${meta.id}.pgx_engine/engine.log 2>&1 || { tail -20 ${meta.id}.pgx_engine/engine.log >&2; exit 1; }
     n_report=\$(ls ${meta.id}.pgx_engine/*.report.json 2>/dev/null | wc -l)

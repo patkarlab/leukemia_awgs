@@ -57,11 +57,14 @@ def write_tsv(path, columns, rows, head=""):
         fh.writelines("\t".join(map(str, r)) + "\n" for r in (columns, *rows))
 
 
-def parameters(config):
-    """{name: text} of the parameters of nextflow.config that are plain texts; the first place counts, a profile stands below it."""
+def parameters(*configs):
+    """{name: text} of the parameters of nextflow.config that are texts; the first place counts, a profile stands below it. Another
+    parameter in a text (the roots of the places) is filled in. A second file is read after the first."""
     out = {}
-    for m in re.finditer(r"^\s*(\w+)\s*=\s*'([^'\n]*)'", Path(config).read_text(encoding="utf-8"), re.M):
-        out.setdefault(m[1], m[2])
+    for config in configs:
+        for m in re.finditer(r"""^\s*(\w+)\s*=\s*(?:'([^'\n]*)'|"([^"\n]*)")""", Path(config).read_text(encoding="utf-8"), re.M):
+            text = m[2] if m[3] is None else re.sub(r"\$\{params\.(\w+)\}", lambda p: out.get(p[1], p[0]), m[3])
+            out.setdefault(m[1], text)
     return out
 
 

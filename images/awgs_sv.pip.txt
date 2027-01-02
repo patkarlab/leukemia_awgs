@@ -1,0 +1,13 @@
+# pip install --no-deps -r THIS, after the list of conda
+CrossMap==0.7.3
+PyYAML==6.0.3
+bx-python==0.14.0
+certifi==2026.5.20
+charset-normalizer==3.4.7
+idna==3.16
+igv-reports==1.16.2
+intervaltree==3.2.1
+pyBigWig==0.3.25
+pyliftover==0.4.1
+pytwobit==0.3.1
+sortedcontainers==2.4.0

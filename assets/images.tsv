@@ -1,0 +1,30 @@
+# images.tsv
+#
+# The environments as images (tools/images.py; docs/IMAGES.md). Each image holds the files of its environments as they lie on the server, at the
+# same place, so that nothing in them is rewritten. They stay on the server: none goes to a registry.
+#
+# name      the image: localhost/leukemia_awgs/<name>
+# from      host: the system programs of the server (images/base.packages.tsv). Another row: that image. image:NAME: the image NAME of
+#           assets/software.tsv, as it is
+# holds     environments and programs of assets/software.tsv, joined by |, added to it; none: the image as it is
+# entry     the environment whose activation the image starts with
+# left_out  folders of an environment that no step reads, joined by |
+# id        what the image is, on this server; filled in by tools/images.py build
+# digest    the same, as conf/images.config names it
+name	from	holds	entry	left_out	id	digest
+base	host	none	none	none	sha256:e17d06990450c50a78c7d3735de0dc9c80a986720ef9afd348b916574815fb99	sha256:3aa92c10c33250f234e93d7a6659d6edc48aad8944a53027eaaaaa3303fcfd78
+awgs_sv	base	awgs_sv	awgs_sv	none	sha256:5c35c33444a068902616189b75f4ab9562a1aeee6242bffd3186b23473c6cc8a	sha256:4d132cf5242a3524772f717ba2af98619b9c58a4197c98d52fc5dbabed7b204b
+nanomonsv	base	nanomonsv	nanomonsv	none	sha256:9fd7452168ebf141cbf107b00f66d73f0e07a23e73496180db4a5bd597ee1e0f	sha256:12779e915852179ae5603777e4fe2658f8a9ad4c7fcfbd1ea5a19ba4dbc7330e
+cnvkit	base	targeted-seq	targeted-seq	share/AnnotSV_annotations	sha256:f580310d3f807018d48f79b30f3e7ae23ef78524827d0b9a881e9058478515e3	sha256:dd42efc64d53ec99075f902af64b010b9c13e94e6c1c3500f04be4ba8b05f2b9
+exome_depth	base	decon	decon	none	sha256:0ad611bb0a65a8c0a8c83a611fbdce004b6a9e9bbbafdc310b945e232951da0f	sha256:9e093c95662621cdd9b5f4c34af87d8fb02f14547c65f01bd4dd1547a92254bd
+savana	base	savana	savana	none	sha256:b584cf263360bf40f5839735c517e0b9d05ba556260c89990c32942f49606d72	sha256:2da9151f00d7878524084e504e4fed72d364bc7cdffafab75b2bad9315385598
+oncovi	base	oncovi	oncovi	none	sha256:4be2928a46053a7ad54aba8acfe6854a2475706d6330f73d1e577dab133762c2	sha256:d0b7820d96b4dc12ba40a323368fd3a7c1ba8b012d138d9d035be062d2ea26f4
+ichorcna	base	ichorcna|runIchorCNA.R	none	none	sha256:ea8c047b22dbf29c3095e44e22ab746e7a5ef4fa906b6d307ef3258f298bb8b1	sha256:303e2516a7edbae59d28a91caecffe7c84a788b951e63c2231785c9c0c79e198
+sparsh	awgs_sv	sparsh	sparsh	none	sha256:ee75d1cd9da40e9aed653cec317273641425815b87763dfcad20af396fa2e1d2	sha256:a62e7fa3b62cd42a85d9f44d97fa216fca014997a16cfdaf66eda9afdbcf000f
+sparsh_multiome	awgs_sv	sparsh_multiome|sparsh_multiome_r|modkit	sparsh_multiome	none	sha256:a26e501c982491e08de0a63da813f7e6e2e332d56726223709f19632a4ab6aaf	sha256:4f9739d7482d35fcf149e35be88b332fe0dcc5267eed4dfd3597ec0d42c4466f
+clairs-to	image:clairs-to	none	none	none	sha256:c498df386d2b31ce5a6b226344f2d1251e466f913e7b0ab018c066d1e4e9c0ca	sha256:eefcd52aac1eb96aedf7b3f1eac57d6af99489e65a75e4be5c64bca457577172
+deepsomatic	image:deepsomatic	none	none	none	sha256:660d2223526aee6dda253f00f8b1d3704df16cfef942ba73be469ce650f1fe15	sha256:85ef6ca896152197a876aedfe111713a78c58b17769482482388eba2c7458720
+clair3	image:clair3	awgs_sv	awgs_sv	none	sha256:5061e3aee27975f7abc82ca988d7159343b3a85fd4f87f0485ef9244100a26ae	sha256:23f8c5c0636709837098ef669e89db65b887b865979efba01355ee1d288c28f2
+vep	image:vep	awgs_sv	awgs_sv	none	sha256:1292b2030919b4403b84ea87359bdeddcddd2398cdf19f4175ea656d4935c4c2	sha256:1d6ec01563613c6e4d5f8b6ca7aab637100a1ca10843b3cd552d30ec2f16880d
+cava	image:cava	awgs_sv	awgs_sv	none	sha256:11f2f7b9e883627e377a6e8041d47c593f5cdcc6a3f1b42fdfcc10d71be06ce8	sha256:853fd0e966132fad5cd9c36e15e12c5e9a13fa07f94ab07fb1c09bfe2690096c
+pharmcat	image:pharmcat	awgs_sv	awgs_sv	none	sha256:9288835ca19cd05d7635082c29522472ea070db81443c7348a6aee6add9c2b8f	sha256:8734e581f6e50669b30400c2ff6f30a0bc4e280edd5c0f6333153aae06ce64b8

@@ -31,6 +31,7 @@
 process JUNCTION_CARRIERS {
     tag   "${meta.id} [${meta.panel}]"
     label 'process_low'
+    conda params.conda_awgs_sv
 
     input:
     // Each input in a folder of its own: the tables of the run-mates have

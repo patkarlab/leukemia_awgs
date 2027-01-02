@@ -9,6 +9,7 @@
 process DEEPSOMATIC {
     tag      "${meta.id}"
     label    'process_high'
+    conda    params.conda_awgs_sv          // bcftools and tabix beside the tool's image
 
     input:
     tuple val(meta), path(bam), path(bai), path(panel_bed)
@@ -20,6 +21,9 @@ process DEEPSOMATIC {
     path "versions.yml",                                        emit: versions, topic: versions
 
     script:
+    // With -profile images the step runs in an image that holds the tool (task.container); without, it starts the tool's image itself.
+    def tool = task.container ? '' : "docker run --rm --user \$(id -u):\$(id -g) -v ${params.root_mount}:${params.root_mount} -v \$(pwd):/work -w /work ${params.deepsomatic_image}"
+    def here = task.container ? '$PWD' : '/work'          // a whole path: the tool does not find its own files again by a short one
     """
     set -euo pipefail
 
@@ -28,20 +32,15 @@ process DEEPSOMATIC {
     # The reference and the BED are reached through the /goast bind, as in
     # CLAIRS_TO. The tool logs one line per reference contig, so its output
     # goes to a file.
-    docker run --rm \\
-        --user \$(id -u):\$(id -g) \\
-        -v /goast:/goast \\
-        -v \$(pwd):/work \\
-        -w /work \\
-        ${params.deepsomatic_image} \\
+    ${tool} \\
         run_deepsomatic \\
             --model_type=${params.deepsomatic_model} \\
             --ref=${params.hg38_fasta} \\
             --reads_tumor=${bam} \\
             --sample_name_tumor=${meta.id} \\
             --regions=\$(readlink -f ${panel_bed}) \\
-            --output_vcf=/work/${meta.id}.deepsomatic.vcf.gz \\
-            --intermediate_results_dir=/work/ds_tmp \\
+            --output_vcf=${here}/${meta.id}.deepsomatic.vcf.gz \\
+            --intermediate_results_dir=${here}/ds_tmp \\
             --num_shards=${params.deepsomatic_threads} \\
         > ${meta.id}.deepsomatic.log 2>&1
 
@@ -62,7 +61,7 @@ process DEEPSOMATIC {
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
-        deepsomatic: \$(docker run --rm ${params.deepsomatic_image} run_deepsomatic --version 2>&1 | awk 'END {print \$NF}')
+        deepsomatic: \$(${tool} run_deepsomatic --version 2>&1 | awk 'END {print \$NF}')
         deepsomatic_image: ${params.deepsomatic_image}
         model: ${params.deepsomatic_model}
     END_VERSIONS

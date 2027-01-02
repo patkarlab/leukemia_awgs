@@ -1,0 +1,39 @@
+# R packages put in beside conda: name, version, where from, commit. Install them in the order their needs ask for, without updates
+BH	1.90.0-1	CRAN	-
+Biobase	2.66.0	Bioconductor 3.20	-
+BiocGenerics	0.52.0	Bioconductor 3.20	-
+BiocManager	1.30.27	CRAN	-
+BiocParallel	1.40.2	Bioconductor	-
+BiocVersion	3.20.0	Bioconductor 3.20	-
+Biostrings	2.74.1	Bioconductor 3.20	-
+GenomeInfoDb	1.42.3	Bioconductor 3.20	-
+GenomeInfoDbData	1.2.13	Bioconductor	-
+GenomicRanges	1.58.0	Bioconductor 3.20	-
+IRanges	2.40.1	Bioconductor 3.20	-
+R6	2.6.1	CRAN	-
+Rhtslib	3.2.0	Bioconductor 3.20	-
+Rsamtools	2.22.0	Bioconductor 3.20	-
+S4Vectors	0.44.0	Bioconductor 3.20	-
+UCSC.utils	1.2.0	Bioconductor 3.20	-
+XVector	0.46.0	Bioconductor 3.20	-
+askpass	1.2.1	CRAN	-
+bitops	1.0-9	CRAN	-
+cn.mops	1.52.0	Bioconductor 3.20	-
+codetools	0.2-20	CRAN	-
+cpp11	0.5.3	CRAN	-
+crayon	1.5.3	CRAN	-
+curl	7.0.0	CRAN	-
+formatR	1.14	CRAN	-
+futile.logger	1.4.9	CRAN	-
+futile.options	1.0.1	CRAN	-
+getopt	1.20.4	CRAN	-
+httr	1.4.8	CRAN	-
+jsonlite	2.0.0	CRAN	-
+lambda.r	1.2.4	CRAN	-
+mime	0.13	CRAN	-
+openssl	2.3.4	CRAN	-
+optparse	1.7.5	CRAN	-
+panelcn.mops	1.28.0	Bioconductor 3.20	-
+snow	0.4-4	CRAN	-
+sys	3.4.3	CRAN	-
+zlibbioc	1.52.0	Bioconductor 3.20	-

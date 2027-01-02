@@ -1,0 +1,44 @@
+# licences.tsv
+#
+# What the images and the reference files hold, by licence, for the question whether they may be given to somebody else (docs/IMAGES.md). Read on
+# 2 January 2027, for the most part from the licence files and the package notes on the server (basis: on the server), for the rest from the
+# pages of the makers (basis: page) or not settled (basis: open). It is a reading by the maintainer of this pipeline and no legal advice.
+#
+# pass_on   yes: may be given on, with its licence text. own: the other side has to get it, or the permission, for itself. no: the laboratory's own,
+#           or nobody has given permission. ask: not settled
+# where     images and files that hold it (assets/images.tsv, assets/reference_files.tsv)
+what	licence	pass_on	academic_only	where	basis	note
+Rocky Linux programs of the base	each its own, free ones (images/base.packages.tsv)	yes	no	base and all built on it	on the server	GPL programs: with their source, or where to get it
+packages of conda-forge, bioconda and PyPI	each its own, free ones but for the rows below	yes	no	every built image	on the server	no package comes from the channels of Anaconda, which ask companies for money
+Intel MKL	Intel Simplified Software License	yes	no	sparsh	on the server	unchanged, with its text
+minimap2, samtools, bcftools, mosdepth, cuteSV, Sniffles, SURVIVOR	MIT	yes	no	awgs_sv	on the server	-
+Severus	BSD-3-Clause	yes	no	awgs_sv; its repeats and its list of healthy people	on the server	-
+nanomonsv	GPL-3.0	yes	no	nanomonsv	on the server	its list of healthy people: terms not looked up
+SAVANA	Apache-2.0	yes	no	savana	on the server	-
+CNVkit	Apache-2.0	yes	no	cnvkit	on the server	-
+ExomeDepth	GPL-3	yes	no	exome_depth	on the server	-
+ichorCNA, HMMcopy	GPL-3	yes	no	ichorcna	on the server	-
+modkit	Oxford Nanopore Technologies Public License 1.0	own	yes	sparsh, sparsh_multiome	on the server	for research use alone: a report for a patient is a question to Oxford Nanopore
+PEAR	CC BY-NC-SA 3.0	own	yes	cnvkit	on the server	lies in the environment and is used by no step; can be left out of an image that is given on
+ClairS-TO, Clair3	BSD-3-Clause	yes	no	clairs-to, clair3	on the server	-
+model of Clair3	Oxford Nanopore Technologies	ask	no	clair3_models	open	-
+DeepSomatic	BSD-3-Clause	yes	no	deepsomatic	page	-
+VEP	Apache-2.0	yes	no	vep	on the server	-
+PharmCAT	MPL-2.0	yes	no	pharmcat	page	the tables of CPIC and PharmGKB in it have their own terms (CC BY-SA 4.0)
+CAVA	MIT	yes	no	cava	on the server	-
+SPARSH, SPARSH multiome, their models	the laboratory's	no	no	the programs and models under root_references	on the server	an MIT text lies in both; the repositories are private. The laboratory decides
+MDALL, AMLmapR	none written down	no	no	sparsh_multiome	on the server	the field of the licence was left with its sample text: ask the makers
+ALLCatchR2	MIT meant, text missing	ask	no	sparsh_multiome	on the server	ask the makers
+Rphenograph	Artistic-2.0	yes	no	sparsh_multiome	on the server	-
+clinaml	MIT	yes	no	sparsh_multiome	on the server	-
+ANNOVAR	its own	own	yes	under root_software	page	free for personal, academic and non-profit use after registration; not to be given on, not even to another group; a company or paid testing needs a licence of QIAGEN
+COSMIC	its own	own	yes	cosmic103 of ANNOVAR, lists of OncoVI	page	registration for each user; a company or paid testing needs a licence
+OncoKB	its own	own	yes	lists of OncoVI	open	for clinical use and for companies a licence is needed
+OncoVI	MIT	yes	no	under root_software	on the server	the program; its lists: the two rows above
+gnomAD	open	yes	no	gnomad	page	-
+ClinVar, RefSeq, GRCh38, 1000 Genomes	open	yes	no	clinvar, T2T, hg38_broad, one_allele, copy_number	page	named as the source
+T2T-CHM13	open	yes	no	t2t	page	named as the source
+cache of VEP	open	yes	no	.vep	page	holds numbers of COSMIC and HGMD, without their contents
+tables of the UCSC Genome Browser	open for most	ask	no	segmental_duplications, nanomonsv	open	-
+list of the sites of the EPIC v2 array	Illumina	ask	no	sparsh	open	can be fetched from the maker by everybody
+panel HEME v1.2, normals	the laboratory's	no	no	the second table, beside the panel	on the server	the records of the normals are variants of healthy persons and are kept like the reads

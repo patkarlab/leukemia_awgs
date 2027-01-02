@@ -13,6 +13,9 @@ process VEP_ANNOTATE_CLAIR3 {
     path "versions.yml",                                                                  emit: versions, topic: versions
 
     script:
+    // With -profile images the step runs in an image that holds the tool (task.container); without, it starts the tool's image itself.
+    def tool = task.container ? params.image_tool : "docker run --rm --user \$(id -u):\$(id -g) -v ${params.root_mount}:${params.root_mount} -v \$(pwd):/work -v ${params.vep_cache_dir}:/opt/vep/.vep -w /work ${params.vep_image}"
+    def cache = task.container ? params.vep_cache_dir : '/opt/vep/.vep'
     // Mirrors step 12b's 4 stages:
     //   1. bcftools view -f PASS → pass.vcf.gz
     //   2. docker VEP v113 annotate (NO --hgvs / --hgvsg — known crash bug)
@@ -48,13 +51,7 @@ process VEP_ANNOTATE_CLAIR3 {
 
     # ----- Stage 2: VEP annotation via docker -----
     # --hgvs enabled; multi-allelics split by bcftools norm -m- above  [hgvs-annotation-applied-v2]
-    docker run --rm \\
-        --user \$(id -u):\$(id -g) \\
-        -v /goast:/goast \\
-        -v \$(pwd):/work \\
-        -v ${params.vep_cache_dir}:/opt/vep/.vep \\
-        -w /work \\
-        ${params.vep_image} \\
+    ${tool} \\
         vep \\
             --input_file "\$norm_vcf" \\
             --output_file "\$ann_vcf" \\
@@ -62,7 +59,7 @@ process VEP_ANNOTATE_CLAIR3 {
             --compress_output bgzip \\
             --stats_file "\$vep_html" \\
             --cache \\
-            --dir_cache /opt/vep/.vep \\
+            --dir_cache ${cache} \\
             --cache_version ${params.vep_cache_version} \\
             --assembly ${params.vep_assembly} \\
             --merged \\
@@ -136,7 +133,7 @@ process VEP_ANNOTATE_CLAIR3 {
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
-        vep: \$(docker run --rm ${params.vep_image} vep --help 2>/dev/null | awk '\$1 == "ensembl-vep" {print \$3}')
+        vep: \$(${tool} vep --help 2>/dev/null | awk '\$1 == "ensembl-vep" {print \$3}')
         vep_image: ${params.vep_image}
         bcftools: \$(bcftools --version | head -1 | awk '{print \$NF}')
     END_VERSIONS

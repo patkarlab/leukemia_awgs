@@ -26,6 +26,8 @@ process CLAIR3_REFERENCE_CALLS {
     path "versions.yml",                                             emit: versions, topic: versions
 
     script:
+    // With -profile images the step runs in an image that holds the tool (task.container); without, it starts the tool's image itself.
+    def tool = task.container ? params.image_tool : "docker run --rm --user \$(id -u):\$(id -g) -v ${params.root_mount}:${params.root_mount} -v \$(pwd):/work -w /work ${params.clair3_image}"
     def bundled_models = ['r1041_e82_400bps_sup_v500']
     def model_path     = bundled_models.contains(params.clair3_model_name)
         ? "/opt/models/${params.clair3_model_name}"
@@ -38,12 +40,7 @@ process CLAIR3_REFERENCE_CALLS {
         exit 1
     fi
 
-    docker run --rm \\
-        --user \$(id -u):\$(id -g) \\
-        -v /goast:/goast \\
-        -v \$(pwd):/work \\
-        -w /work \\
-        ${params.clair3_image} \\
+    ${tool} \\
         /opt/bin/run_clair3.sh \\
             --bam_fn=${bam} \\
             --ref_fn=${params.hg38_fasta} \\
@@ -66,7 +63,7 @@ process CLAIR3_REFERENCE_CALLS {
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
-        clair3: \$(docker run --rm ${params.clair3_image} /opt/bin/run_clair3.sh --version | awk '{print \$NF}')
+        clair3: \$(${tool} /opt/bin/run_clair3.sh --version | awk '{print \$NF}')
         clair3_image: ${params.clair3_image}
         model: ${params.clair3_model_name}
     END_VERSIONS

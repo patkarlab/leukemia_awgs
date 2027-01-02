@@ -9,12 +9,16 @@ may lie in a folder that is not on every machine (key folder): `here` says wheth
 
 import hashlib
 import re
+import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO / "bin"))
+import software_record  # noqa: E402
+
 TEXT = (REPO / "conf" / "panels.config").read_text()
 BLOCKS = {m.group(1): m.group(2) for m in re.finditer(r"^        (\w+) \{\n(.*?)^        \}\n", TEXT, re.M | re.S)}
-FOLDERS = dict(re.findall(r"^    (\w+_dir)\s*=\s*'([^']+)'", TEXT, re.M))
+FOLDERS = software_record.parameters(REPO / "nextflow.config", REPO / "conf" / "panels.config")
 
 
 def value(panel, key):

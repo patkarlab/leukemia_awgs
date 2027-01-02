@@ -15,6 +15,8 @@ process CLAIR3_PHASED {
     path "versions.yml",                                                                                  emit: versions, topic: versions
 
     script:
+    // With -profile images the step runs in an image that holds the tool (task.container); without, it starts the tool's image itself.
+    def tool = task.container ? params.image_tool : "docker run --rm --user \$(id -u):\$(id -g) -v ${params.root_mount}:${params.root_mount} -v \$(pwd):/work -w /work ${params.clair3_image}"
     // Model location:
     //   - SUP v500 ships inside the docker at /opt/models/...
     //   - all other models live on the host under params.clair3_model_dir/<name>/
@@ -45,12 +47,7 @@ process CLAIR3_PHASED {
         fi
     fi
 
-    docker run --rm \\
-        --user \$(id -u):\$(id -g) \\
-        -v /goast:/goast \\
-        -v \$(pwd):/work \\
-        -w /work \\
-        ${params.clair3_image} \\
+    ${tool} \\
         /opt/bin/run_clair3.sh \\
             --bam_fn=${bam} \\
             --ref_fn=${params.hg38_fasta} \\
@@ -83,7 +80,7 @@ process CLAIR3_PHASED {
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
-        clair3: \$(docker run --rm ${params.clair3_image} /opt/bin/run_clair3.sh --version | awk '{print \$NF}')
+        clair3: \$(${tool} /opt/bin/run_clair3.sh --version | awk '{print \$NF}')
         clair3_image: ${params.clair3_image}
         model: ${params.clair3_model_name}
     END_VERSIONS

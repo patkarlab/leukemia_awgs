@@ -15,6 +15,8 @@ process CLAIRS_TO {
     path "versions.yml",                                                                    emit: versions, topic: versions
 
     script:
+    // With -profile images the step runs in an image that holds the tool (task.container); without, it starts the tool's image itself.
+    def tool = task.container ? '' : "docker run --rm --user \$(id -u):\$(id -g) -v ${params.root_mount}:${params.root_mount} -v \$(pwd):/work -w /work ${params.clairs_to_image}"
     // --disable_verdict because current ClairS-TO docker image is missing the
     // G1000 loci files needed for Verdict's CNA-aware classification. PoN
     // filtering still runs and tags germline candidates as NonSomatic.
@@ -32,12 +34,7 @@ process CLAIRS_TO {
     }
     trap remove_temporary_files EXIT
 
-    docker run --rm \\
-        --user \$(id -u):\$(id -g) \\
-        -v /goast:/goast \\
-        -v \$(pwd):/work \\
-        -w /work \\
-        ${params.clairs_to_image} \\
+    ${tool} \\
         /opt/bin/run_clairs_to \\
             --tumor_bam_fn ${bam} \\
             --ref_fn ${params.hg38_fasta} \\
@@ -66,7 +63,7 @@ process CLAIRS_TO {
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
-        clairs-to: \$(docker run --rm ${params.clairs_to_image} /opt/bin/run_clairs_to --version | awk '{print \$NF}')
+        clairs-to: \$(${tool} /opt/bin/run_clairs_to --version | awk '{print \$NF}')
         clairs-to_image: ${params.clairs_to_image}
     END_VERSIONS
     """

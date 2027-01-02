@@ -28,6 +28,7 @@
 process COPY_STATE {
     tag   "${meta.id} [${meta.panel}]"
     label 'process_low'
+    conda params.conda_awgs_sv
 
     input:
     // The table is staged into a folder: the output has its name.

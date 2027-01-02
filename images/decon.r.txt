@@ -1,0 +1,2 @@
+# R packages put in beside conda: name, version, where from, commit. Install them in the order their needs ask for, without updates
+GenomeInfoDbData	1.2.11	Bioconductor	-

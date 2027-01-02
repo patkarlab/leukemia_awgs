@@ -45,6 +45,7 @@
 process DUPLICATION_EVIDENCE {
     tag   "${meta.id} ${table.toString().tokenize('/').last()}"
     label 'process_low'
+    conda params.conda_awgs_sv
 
     input:
     // Each input in a folder of its own: the tables of the run-mates have

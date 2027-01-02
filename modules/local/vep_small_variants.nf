@@ -49,6 +49,9 @@ process VEP_SMALL_VARIANTS {
     path "versions.yml",                                               emit: versions, topic: versions
 
     script:
+    // With -profile images the step runs in an image that holds the tool (task.container); without, it starts the tool's image itself.
+    def tool = task.container ? params.image_tool : "docker run --rm --user \$(id -u):\$(id -g) -v ${params.root_mount}:${params.root_mount} -v \$(pwd):/work -v ${params.vep_cache_dir}:/opt/vep/.vep -w /work ${params.vep_image}"
+    def cache = task.container ? params.vep_cache_dir : '/opt/vep/.vep'
     // A source whose file is an extract over the regions of a panel has a
     // file of its own for another panel: a variant outside the extract would
     // read as absent from the source.
@@ -65,18 +68,12 @@ process VEP_SMALL_VARIANTS {
         --selftest-regions ${panel_bed} \\
         --selftest-report  ${meta.id}.variant_source_selftest.tsv
 
-    docker run --rm \\
-        --user \$(id -u):\$(id -g) \\
-        -v /goast:/goast \\
-        -v \$(pwd):/work \\
-        -v ${params.vep_cache_dir}:/opt/vep/.vep \\
-        -w /work \\
-        ${params.vep_image} \\
+    ${tool} \\
         vep \\
             --input_file  ${meta.id}.joined.vcf.gz \\
             --output_file ${meta.id}.small_variants.vep.vcf.gz \\
             --vcf --compress_output bgzip --no_stats \\
-            --offline --cache --dir_cache /opt/vep/.vep \\
+            --offline --cache --dir_cache ${cache} \\
             --cache_version ${params.vep_cache_version} --merged \\
             --transcript_filter "${params.vep_transcript_filter}" \\
             --assembly ${params.vep_assembly} \\
@@ -97,7 +94,7 @@ process VEP_SMALL_VARIANTS {
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
         join_variant_sources.py: \$(join_variant_sources.py --version | awk '{print \$NF}')
-        vep: \$(docker run --rm ${params.vep_image} vep --help 2>/dev/null | awk '\$1 == "ensembl-vep" {print \$3}')
+        vep: \$(${tool} vep --help 2>/dev/null | awk '\$1 == "ensembl-vep" {print \$3}')
         vep_image: ${params.vep_image}
         vep_transcript_filter: "${params.vep_transcript_filter}"
     END_VERSIONS

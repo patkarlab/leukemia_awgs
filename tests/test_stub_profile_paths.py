@@ -16,7 +16,7 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-SERVER_PATH = re.compile(r"""^\s+(\w+)\s*=\s*['"](/[^'"]+)['"]""", re.M)
+SERVER_PATH = re.compile(r"""^\s+(\w+)\s*=\s*['"]((?:/|\$\{params\.root_)[^'"]+)['"]""", re.M)
 STUB_LINE = re.compile(r"""^\s+params\.(\w+)\s*=\s*"\$\{projectDir\}/([^"]+)"\s*$""", re.M)
 
 

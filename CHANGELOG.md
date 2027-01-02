@@ -2,6 +2,14 @@
 
 ## After 0.2.0
 
+**Every step can run from an image, and the places of the server stand in one block.** `-profile gandalf,images` runs each of the 101 steps in an image that holds
+its environment, copied as it is and compared file by file, or in the image of its tool. The usual way stays the default. The images lie on the server and
+in no registry. Nine steps that started an image from inside their script get it from Nextflow with that profile. Five steps that took Python or bcftools from
+the shell of whoever started the run now name their environment (CODE_SYMBOLS, COPY_STATE, DUPLICATION_EVIDENCE, JUNCTION_CARRIERS, DEEPSOMATIC). All fixed
+places stand under nine roots in `nextflow.config`, with the same values as before. `assets/reference_files.tsv` lists every reference file with its checksum, and
+`bin/check_places.py` compares a computer with it; the files of the locked panel and the normals stand in a table beside the panel. `assets/licences.tsv`
+says what may be given on. `assets/software.tsv`: modkit of SPARSH multiome is 0.6.4 and was written down as 0.6.1. `docs/IMAGES.md`.
+
 **Many stretches with one allele are said to be one thing.** Some people inherit many of them. Where stretches whose copies are not lost lie on three chromosomes or
 more (rule `several_chromosomes`, provisional) and no rest of the second allele is seen in them, the table and the card name the chromosomes and say once that they are
 most likely inherited. No stretch is left out. New column `several` of `cn_one_allele.tsv`; new rule `said_once` of `assets/report_forms.tsv`.

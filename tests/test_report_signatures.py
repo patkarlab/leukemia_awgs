@@ -45,6 +45,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
 sys.path[:0] = [str(REPO / "bin" / "report_builder"), str(REPO / "bin"), str(HERE)]
+import software_record  # noqa: E402
 import final_driver  # noqa: E402
 import signature_rows as S  # noqa: E402
 
@@ -328,7 +329,7 @@ def twins(entries):
 # ------------------------------------------------------- the tool's own tables
 
 def of_the_tool(words):
-    said = {n: re.search(rf"^\s*{n}\s*=\s*'([^']+)'", CONFIG, re.M).group(1) for n in ("sparsh_multiome_dir", "conda_sparsh_multiome")}
+    said = software_record.parameters(REPO / "nextflow.config")
     python = Path(said["conda_sparsh_multiome"]) / "bin" / "python"
     if not Path(said["sparsh_multiome_dir"], "configs").is_dir() or not python.is_file():
         print("SKIP  9 the tool is not on this computer: its own tables were not read")

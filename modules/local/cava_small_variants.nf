@@ -29,10 +29,12 @@ process CAVA_SMALL_VARIANTS {
     path "versions.yml",                                                               emit: versions, topic: versions
 
     script:
+    // With -profile images the step runs in an image that holds the tool (task.container); without, it starts the tool's image itself.
+    def tool = task.container ? params.image_tool : "docker run --rm --user \$(id -u):\$(id -g) -v ${params.root_mount}:${params.root_mount} -v \$(pwd):/work -w /work ${params.cava_image}"
     """
     set -euo pipefail
 
-    image_id=\$(docker image inspect --format '{{.Id}}' ${params.cava_image})
+    image_id=${task.container ? params.cava_image_id : "\$(docker image inspect --format '{{.Id}}' ${params.cava_image})"}
     if [ "\$image_id" != "${params.cava_image_id}" ]; then
         echo "ERROR: the image ${params.cava_image} has the id \$image_id, the pin is ${params.cava_image_id}" >&2
         exit 1
@@ -50,12 +52,7 @@ process CAVA_SMALL_VARIANTS {
         ${cava_dir}/cava_config.template.txt > cava_config.txt
 
     zcat -f ${vcf} > ${meta.id}.cava_in.vcf
-    docker run --rm \\
-        --user \$(id -u):\$(id -g) \\
-        -v /goast:/goast \\
-        -v \$(pwd):/work \\
-        -w /work \\
-        ${params.cava_image} \\
+    ${tool} \\
         cava -c cava_config.txt -i ${meta.id}.cava_in.vcf -o ${meta.id}.cava
 
     # CAVA writes <prefix>.vcf; an empty file is a failure
@@ -72,7 +69,7 @@ process CAVA_SMALL_VARIANTS {
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
-        cava: \$(docker run --rm ${params.cava_image} cava --version 2>&1 | tail -n 1)
+        cava: \$(${tool} cava --version 2>&1 | tail -n 1)
         cava_image: "${params.cava_image} (\$image_id)"
         cava_catalogue: \$(basename \$catalogue)
     END_VERSIONS

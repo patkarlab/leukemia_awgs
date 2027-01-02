@@ -1,0 +1,107 @@
+# step_software.tsv
+#
+# What each step runs with (tools/images.py steps; docs/IMAGES.md). environment: the one of assets/software.tsv it is given today. own_image: the image
+# its script starts today. fixed_places: parameters of nextflow.config that name a program, an environment or a repository the script reads
+# beside that. image: the row of assets/images.tsv it runs in with -profile images.
+step	environment	own_image	fixed_places	image
+ALLELE_MOLECULES	awgs_sv	none	none	awgs_sv
+ANNOTATE_AL_FUSIONS	awgs_sv	none	none	awgs_sv
+ANNOVAR_SMALL_VARIANTS	awgs_sv	none	none	awgs_sv
+AUGMENT_SV_SUPPORT	awgs_sv	none	none	awgs_sv
+BASECALLING	awgs_sv	none	none	awgs_sv
+CAVA_SMALL_VARIANTS	awgs_sv	cava	none	cava
+CHECK_ANNOVAR_FILES	awgs_sv	none	none	awgs_sv
+CHECK_EXPECTED_VARIANTS	awgs_sv	none	none	awgs_sv
+CLAIR3_PHASED	awgs_sv	clair3	none	clair3
+CLAIR3_REFERENCE_CALLS	awgs_sv	clair3	none	clair3
+CLAIRS_TO	awgs_sv	clairs-to	none	clairs-to
+CNV_NORMALS_CNVKIT	targeted-seq	none	none	cnvkit
+CNV_NORMALS_EXOME_DEPTH	decon	none	none	exome_depth
+CNV_NORMALS_READS	awgs_sv	none	none	awgs_sv
+CNV_NORMALS_VERDICT	awgs_sv	none	none	awgs_sv
+CODE_SYMBOLS	awgs_sv	none	none	awgs_sv
+COLLECT_VERSIONS	awgs_sv	none	none	awgs_sv
+COPY_NUMBER_ALLELES	awgs_sv	none	none	awgs_sv
+COPY_NUMBER_BINS	awgs_sv	none	none	awgs_sv
+COPY_NUMBER_CANDIDATE_BINS	awgs_sv	none	none	awgs_sv
+COPY_NUMBER_CROSSCHECK	awgs_sv	none	none	awgs_sv
+COPY_NUMBER_EXCLUDED_WINDOWS	awgs_sv	none	none	awgs_sv
+COPY_NUMBER_FINE_BINS	awgs_sv	none	none	awgs_sv
+COPY_NUMBER_FIT	awgs_sv	none	none	awgs_sv
+COPY_NUMBER_PLOT	awgs_sv	none	none	awgs_sv
+COPY_NUMBER_RUN_MATES	awgs_sv	none	none	awgs_sv
+COPY_NUMBER_SELECT	awgs_sv	none	none	awgs_sv
+COPY_STATE	awgs_sv	none	none	awgs_sv
+CUTESV	awgs_sv	none	none	awgs_sv
+DASHBOARD	awgs_sv	none	none	awgs_sv
+DEEPSOMATIC	awgs_sv	deepsomatic	none	deepsomatic
+DUPLICATION_EVIDENCE	awgs_sv	none	none	awgs_sv
+DUPLICATION_ROWS_SMALL_VARIANTS	awgs_sv	none	none	awgs_sv
+EMBED_REPORT_ASSETS	awgs_sv	none	none	awgs_sv
+ENRICHMENT_CHECK	awgs_sv	none	none	awgs_sv
+ENRICHMENT_STATUS	awgs_sv	none	none	awgs_sv
+EXONS_SMALL_VARIANTS	awgs_sv	none	none	awgs_sv
+FACTS_SMALL_VARIANTS	awgs_sv	none	none	awgs_sv
+FILTER_AL_REPORT	awgs_sv	none	none	awgs_sv
+FILTER_SMALL_VARIANTS	awgs_sv	none	none	awgs_sv
+FOCAL_INTRAGENIC_DUP	awgs_sv	none	none	awgs_sv
+FOCAL_TANDEM_DUP	awgs_sv	none	none	awgs_sv
+GENE_CNV	awgs_sv	none	none	awgs_sv
+GENE_CNV_JUNCTIONS	awgs_sv	none	none	awgs_sv
+GENE_CNV_RUN	awgs_sv	none	none	awgs_sv
+GERMLINE_CANDIDATES	awgs_sv	none	none	awgs_sv
+GERMLINE_GENE_SV	awgs_sv	none	none	awgs_sv
+ICHORCNA	none	none	ichorcna_env_prefix, ichorcna_run_script	ichorcna
+IGV_DUPLICATION_PAGES	awgs_sv	none	none	awgs_sv
+IGV_HOTSPOT_PAGES	awgs_sv	none	none	awgs_sv
+IGV_SNAPSHOTS	awgs_sv	none	none	awgs_sv
+IGV_VARIANT_PAGES	awgs_sv	none	none	awgs_sv
+JOIN_ADJACENT_VARIANTS	awgs_sv	none	none	awgs_sv
+JUNCTIONS_ON_HG38	awgs_sv	none	none	awgs_sv
+JUNCTION_CARRIERS	awgs_sv	none	none	awgs_sv
+JUNCTION_EVIDENCE	awgs_sv	none	none	awgs_sv
+MERGE_MINKNOW	awgs_sv	none	none	awgs_sv
+MERGE_TRANSLOCATIONS	awgs_sv	none	none	awgs_sv
+MERGE_VARIANT_ANNOTATIONS	awgs_sv	none	none	awgs_sv
+NANOMONSV	nanomonsv	none	none	nanomonsv
+NORMAL_LIST_MARKS	awgs_sv	none	none	awgs_sv
+OFF_TARGET_READS	awgs_sv	none	none	awgs_sv
+OFF_TARGET_STATUS	awgs_sv	none	none	awgs_sv
+ONCOVI_SMALL_VARIANTS	oncovi	none	oncovi_dir	oncovi
+ONE_ALLELE_SITES	awgs_sv	none	none	awgs_sv
+ONE_ALLELE_STRETCHES	awgs_sv	none	none	awgs_sv
+PANEL_BINS	awgs_sv	none	none	awgs_sv
+PANEL_CONSISTENCY	awgs_sv	none	none	awgs_sv
+PANEL_DEPTH	awgs_sv	none	none	awgs_sv
+PGX_DEPTH_FACTS	awgs_sv	none	none	awgs_sv
+PGX_ENGINE_FACTS	awgs_sv	pharmcat	none	pharmcat
+PGX_ENTRIES	awgs_sv	none	none	awgs_sv
+PHARMACOGENOMICS	awgs_sv	pharmcat	none	pharmcat
+PIPELINE_CHECKS	awgs_sv	none	none	awgs_sv
+QC_FIGURES	awgs_sv	none	none	awgs_sv
+QC_ONTARGET	awgs_sv	none	none	awgs_sv
+QC_RUN_READS	awgs_sv	none	none	awgs_sv
+QC_XY_WINDOW	awgs_sv	none	none	awgs_sv
+REALIGN_HG38	awgs_sv	none	none	awgs_sv
+REALIGN_T2T	awgs_sv	none	none	awgs_sv
+REPORT_BUNDLE	awgs_sv	none	none	awgs_sv
+REPORT_CASE	awgs_sv	none	none	awgs_sv
+REPORT_VARIANT_SERVICES	awgs_sv	none	none	awgs_sv
+REPORT_ZIP	awgs_sv	none	none	awgs_sv
+RESCUE_SMALL_VARIANTS	awgs_sv	none	none	awgs_sv
+RUN_INDEX	awgs_sv	none	none	awgs_sv
+SAMPLE_SEX	awgs_sv	none	none	awgs_sv
+SAMPLE_SEX_READINGS	awgs_sv	none	none	awgs_sv
+SAMPLE_SHEET_ROW	awgs_sv	none	none	awgs_sv
+SAVANA	savana	none	none	savana
+SEVERUS	awgs_sv	none	none	awgs_sv
+SMALL_VARIANT_READS	awgs_sv	none	none	awgs_sv
+SNIFFLES	awgs_sv	none	none	awgs_sv
+SPARSH	sparsh	none	conda_awgs_sv, sparsh_dir	sparsh
+SPARSH_MULTIOME	sparsh_multiome	none	conda_awgs_sv, sparsh_multiome_dir, sparsh_multiome_modkit, sparsh_multiome_rscript	sparsh_multiome
+SPARSH_PILEUP	sparsh	none	conda_awgs_sv, sparsh_dir	sparsh
+SURVIVOR_MERGE	awgs_sv	none	none	awgs_sv
+UNION_SMALL_VARIANTS	awgs_sv	none	none	awgs_sv
+VARIANTVALIDATOR_SMALL_VARIANTS	awgs_sv	none	none	awgs_sv
+VEP_ANNOTATE_CLAIR3	awgs_sv	vep	none	vep
+VEP_SMALL_VARIANTS	awgs_sv	vep	none	vep
