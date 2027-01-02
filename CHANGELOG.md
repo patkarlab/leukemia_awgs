@@ -2,6 +2,10 @@
 
 ## After 0.2.0
 
+**Many stretches with one allele are said to be one thing.** Some people inherit many of them. Where stretches whose copies are not lost lie on three chromosomes or
+more (rule `several_chromosomes`, provisional) and no rest of the second allele is seen in them, the table and the card name the chromosomes and say once that they are
+most likely inherited. No stretch is left out. New column `several` of `cn_one_allele.tsv`; new rule `said_once` of `assets/report_forms.tsv`.
+
 **The software is fixed and written down.** ClairS-TO was named `latest`, DeepSomatic and VEP by a name that can move. They are fixed by the digest of
 the image that lies on the server and read all samples so far; nothing was fetched and no version changes. The steps write the version and the digest
 of each image. `assets/software.tsv` lists every image, environment, program and tool with its identity, `assets/software/` the packages of each environment,

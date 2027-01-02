@@ -83,6 +83,8 @@ The program does not decide it. Beside a stretch stand:
   The table says whether that rest is there, is smaller or larger, or is missing;
 - how many of the normals have a stretch at the place;
 - where this does not settle it: "acquired or inherited cannot be told from this sample alone". A rest that is missing speaks for an inherited stretch, and is no proof.
+- several of them: where stretches whose copies are not lost lie on three chromosomes or more and show no rest of the second allele, the table and the card name these chromosomes and say
+  once: "several such stretches on different chromosomes, without a rest of the second allele: most likely inherited". Three is a proposal (rule `several_chromosomes`). No stretch is left out
 
 Only a rest as large as expected, or larger, shows that other cells of the same person have both alleles.
 

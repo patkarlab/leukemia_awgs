@@ -1416,6 +1416,7 @@ one_allele	marked_with_variant	23	Marked gene with a variant	no	no	result	none	y
 one_allele	chrom	24	Chr	no	no	result	none	Chromosome (GRCh38).
 one_allele	start	25	Start	no	no	result	none	First base.
 one_allele	end	26	End	no	no	result	none	Last base.
+one_allele	several	27	One of several	no	no	wording	none	Stretches with both copies there and no rest of the second allele, on three chromosomes or more: what that speaks for. It stands once over the table and on the card.
 cn_drivers	gene	1	Gene	yes	yes	result	none	The entry of the panel.
 cn_drivers	reading	2	Reading	yes	yes	result	none	Tumour suppressor gene loss: the gene is marked as a tumour suppressor and has fewer copies than expected. Oncogene gain: it is marked as an oncogene and has more.
 cn_drivers	copies	3	Copies	yes	yes	result	none	The copies the chosen hypothesis gives the gene, as the table of the regions says them: those of the segment the gene lies in, 0 where nothing of the gene is left.

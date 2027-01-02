@@ -308,6 +308,9 @@
 {%- if form and form.get("header") and form.shape != "events" %}
         <p class="cr-over" data-over="{{ item.id }}">{{ form.header }}</p>
 {%- endif %}
+{%- for said in (form or {}).get("said_once") or [] %}
+        <p class="cr-over cr-once" data-once="{{ item.id }}">{{ said }}</p>
+{%- endfor %}
 {%- if item.status == "built" %}
         <div class="rt" data-table="{{ item.id }}"><p class="cr-empty">Loading the table.</p></div>
 {%- else %}

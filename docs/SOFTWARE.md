@@ -33,7 +33,7 @@ The published files of the six samples do not name the digest itself: that is wh
 the versions the steps said. The package list of each environment stands in `assets/software/`; its checksum is the identity of the
 environment. `bin/software_record.py compare` holds a computer, and the version table of a run, against it.
 
-The environments: no file of them was changed after 27 December 2026, apart from two small text files that R writes anew each time it is started
+The environments: no file of them was changed after 27 December 2026, apart from Python's compiled copies (`.pyc`) and two small text files that R writes anew each time it is started
 (`lib/R/etc/Makeconf`, `ldpaths`) in two environments. Found on 2 January 2027; the package lists were made on that day.
 
 ## A new normal is compared with it

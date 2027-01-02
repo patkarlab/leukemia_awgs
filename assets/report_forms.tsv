@@ -106,6 +106,8 @@
 # added_line  COLUMN: COLUMN = VALUE unless COLUMN = VALUE => WORDS: the table gets the
 #             first column. It holds the words in every row where the first condition
 #             holds and the second does not, else none.
+# said_once   COLUMN: what its rows say there stands once over the table, and once on the
+#             card that shows its rows, however many rows say it. Nothing where none does.
 # detail:ORDER  on a table shown as a grid: one group of the columns of an
 #             opened row, "Heading; COLUMN|COLUMN", a * in a column name
 #             for any text. An opened row lists its columns under the
@@ -545,6 +547,7 @@ cn_changes	copies_of	gene_regions	The copies of a segment inside a gene are thos
 one_allele	shape	grid	A plain table with a row of controls.
 one_allele	stat:rows	rows one_allele	The stretches found.
 one_allele	stat:kept	count kind = one allele, copies not lost	Those that no depth shows.
+one_allele	said_once	several	Many inherited stretches are read as one thing, not as many findings.
 one_allele	findings	yes	A row is included, excluded with a reason, or left.
 one_allele	excluded_columns	stretch|kind|copies|cells	What the list of excluded rows (tab Files) says of an excluded row, before the reason.
 one_allele	report_columns	stretch|kind|named_as|copies|cells|marked_genes|variants|second_allele|statement|normals_with_stretch	What the final report prints of an included row: a printed A4 page has room for about twelve columns; every other column stays in the tab.

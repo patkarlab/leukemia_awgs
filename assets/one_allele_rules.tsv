@@ -42,6 +42,7 @@ normals_share	0.5	provisional	a normal has the stretch when one of its own cover
 rest_readable_from	0.01	provisional	a rest of the second allele smaller than this cannot be told from the errors of the reads	docs/ONE_ALLELE.md	share
 rest_missing_below	0.5	provisional	the rest is missing when the upper end of the interval lies below this part of what the normal cells would leave	docs/ONE_ALLELE.md	share
 rest_alike_within	0.015	provisional	the rest is as expected when the interval comes this close to it	docs/ONE_ALLELE.md	share
+several_chromosomes	3	provisional	stretches whose copies are not lost, and in which no rest of the second allele is seen, on so many chromosomes: words_several. Some people inherit many, and a homozygous variant in one of them is no sign of a change in the tumour	docs/ONE_ALLELE.md	number
 variant_rows_left_out	on_panel=no|Consequence=synonymous_variant	definition	rows of the clinical table that do not count as a clinical variant: those the front page leaves out too	docs/ONE_ALLELE.md	column = value
 words_kind_loss	loss of one copy	definition	kind: one copy is left	docs/ONE_ALLELE.md	words
 words_kind_replaced	one allele, copies not lost	definition	kind: two copies or more, all of one parent	docs/ONE_ALLELE.md	words
@@ -52,3 +53,4 @@ words_rest_missing	none is seen (below {high} in 100 reads); had the tumour acqu
 words_rest_too_small	{seen} in 100 reads; the normal cells would leave {left}, which the errors of the reads hide	definition	second_allele	docs/ONE_ALLELE.md	words
 words_rest_no_tumour_share	{seen} in 100 reads; the share of tumour cells is not known, so nothing says what the normal cells would leave	definition	second_allele	docs/ONE_ALLELE.md	words
 words_cannot_tell	acquired or inherited cannot be told from this sample alone	definition	statement, where the second allele does not settle it	docs/ONE_ALLELE.md	words
+words_several	{chroms}: several such stretches on different chromosomes, without a rest of the second allele: most likely inherited	definition	several; the table and the card say it once	docs/ONE_ALLELE.md	words

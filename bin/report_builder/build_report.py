@@ -913,6 +913,11 @@ def fill(wording, figures, where):
     return "".join(out)
 
 
+def said_once(cells):
+    """The texts of a column, each once, in the order of the rows; a cell that states nothing says nothing."""
+    return [text for text in dict.fromkeys(cells) if text not in (NONE, "not assessed")]
+
+
 def remarks_of(tid, form, names):
     """{column: [the columns whose words stand beneath its cells]}: the rule remarks of a
     table, without the columns the table does not have."""
@@ -957,6 +962,8 @@ def form_entry(tid, cfg, held, stated, words, general):
         entry["button"] = [folded["show"], folded["hide"]] if "show" in folded and "hide" in folded else None
     entry.update(findings=form["findings"], excluded_columns=form["excluded_columns"],
                  remarks=remarks_of(tid, form, held[tid]["names"]))
+    if form["said_once"] and form["said_once"] in held[tid]["names"]:
+        entry["said_once"] = said_once(held[tid]["column"](form["said_once"]))
     if form["shape"] != "events":
         labels = dict(general)
         labels.update(dict(part("label")))

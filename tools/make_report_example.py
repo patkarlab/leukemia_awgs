@@ -2397,7 +2397,9 @@ ONE_ALLELE_ROWS = (
     ("chr9", 0, 29, "replaced", "cnLOH(9p:0-29 Mb)", (0.15, 0.14, 0.16), True, 0.004),
     ("chr5", 70, 130, "loss", "del(5q:70-130 Mb)", (0.23, 0.22, 0.24), False, -0.62),
     ("chr16", 0, 90, "loss", "-16", (0.23, 0.22, 0.24), False, -0.61),
+    ("chr6", 88, 97.2, "replaced", "none", (0.0, 0.0, 0.004), False, -0.006),
     ("chr11", 90, 98.4, "replaced", "none", (0.0, 0.0, 0.005), False, 0.012),
+    ("chr20", 30.5, 41, "replaced", "none", (0.001, 0.0, 0.006), False, 0.003),
     ("chr17", 30, 36.1, "replaced", "none", (0.06, 0.045, 0.08), False, -0.008),
 )
 
@@ -2405,19 +2407,21 @@ ONE_ALLELE_ROWS = (
 def make_one_allele(work):
     """Stretches in the columns and with the words of bin/one_allele.py, and the variants of the case that lie in them."""
     import one_allele                                          # it needs numpy, which a test that only loads this file may not have
-    rules, tumour, rows = Rules(REPO / "assets" / "one_allele_rules.tsv"), 0.70, []
+    rules, tumour, rows, without_rest = Rules(REPO / "assets" / "one_allele_rules.tsv"), 0.70, [], []
     variants = one_allele.clinical(work / "published/hg38/calls/small_variants" / CASE / f"{CASE}.small_variants.pass.tsv", rules)
     for chrom, a, b, kind, name, (q, low, high), marked, log2 in ONE_ALLELE_ROWS:
         mine = [v for v in variants if v["Chr"] == chrom and a * 1e6 < int(v["Start"]) <= b * 1e6]
         genes = sorted({v["Gene"] for v in mine})
         words, settled = one_allele.second_allele(kind, q, low, high, tumour, rules)
         share = [one_allele.cells_of(kind, x) for x in (q, high, low)]
+        without_rest.append(kind == "replaced" and one_allele.rest_missing(kind, high, tumour, rules))
         rows.append(dict(stretch=f"{chrom}:{a:.1f}-{b:.1f} Mb", chrom=chrom, start=int(a * 1e6), end=int(b * 1e6), length_mb=f"{b - a:.1f}", length_read_mb=f"{0.94 * (b - a):.1f}",
                          kind=rules.s("words_kind_" + kind), copies=1 if kind == "loss" else 2, named_as=name, depth_log2=f"{log2:.3f}", minor_share=f"{q:.3f}", minor_share_interval=f"{low:.3f} to {high:.3f}",
                          cells=f"{share[0]:.2f}", cells_interval=f"{share[1]:.2f} to {share[2]:.2f}", tumour_cells_of_sample=f"{tumour:.2f}", sites=int(1900 * (b - a)), both_seen_pct=f"{45 * q:.1f}",
                          both_usual_pct="22.9", marked_genes=", ".join(genes) if marked else "none", genes_n=len(genes), genes=", ".join(genes) or "none",
                          variants="; ".join(one_allele.said_variant(v) for v in mine) or "none", marked_with_variant="yes" if marked and mine else "no", second_allele=words,
                          normals_with_stretch="1 of 3" if q == 0 else "0 of 3", statement="none" if settled else rules.s("words_cannot_tell")))
+    one_allele.say_several(rows, without_rest, rules)
     write_table(work / "published/hg38/calls/copy_number" / CASE / f"{CASE}.cn_one_allele.tsv", one_allele.COLUMNS, rows, notes=["made up; no patient"])
 
 

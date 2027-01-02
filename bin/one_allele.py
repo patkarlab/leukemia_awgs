@@ -22,7 +22,8 @@ copy lost the other copy keeps its amount of one; with one copy replaced by the 
 minor copy keeps its amount of one. The nearest of the three is taken. A gain is not written: both alleles are there.
 
 Acquired or inherited is not decided. The table says what the reads hold: the share of tumour cells, whether the rest of
-the second allele is there that the normal cells would leave, and how many normals have a stretch there.
+the second allele is there that the normal cells would leave, and how many normals have a stretch there. Where stretches without such a rest,
+and with both copies there, lie on several chromosomes (rule several_chromosomes), their rows say what that speaks for.
 
 Every number is a row of --rules. No gene is named here: the genes, and which of them are marked, come from tables of
 the panel.
@@ -42,10 +43,10 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from copy_number_tables import Rules, die, number, read_bed, read_table, write_table  # noqa: E402
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 COLUMNS = ["stretch", "chrom", "start", "end", "length_mb", "length_read_mb", "kind", "copies", "named_as", "depth_log2", "minor_share", "minor_share_interval",
            "cells", "cells_interval", "tumour_cells_of_sample", "sites", "both_seen_pct", "both_usual_pct", "marked_genes", "genes_n", "genes", "variants",
-           "marked_with_variant", "second_allele", "normals_with_stretch", "statement"]
+           "marked_with_variant", "second_allele", "normals_with_stretch", "statement", "several"]
 NORMAL_COLUMNS = ["normal", "chrom", "start", "end", "length_read_mb", "minor_share", "counts_sha256"]
 NOT_ASSESSED, NONE = "not assessed", "none"
 LOSS, REPLACED, GAIN = "loss", "replaced", "gain"
@@ -306,12 +307,24 @@ def pct(x):
     return f"{100 * x:.0f}"
 
 
+def rest_missing(kind, high, tumour, rules):
+    return tumour is not None and high < rest_if_acquired(kind, tumour) * rules.f("rest_missing_below")
+
+
+def say_several(rows, without_rest, rules):
+    """The same words in every stretch without loss and without a rest of the second allele, where they lie on several chromosomes."""
+    chroms = list(dict.fromkeys(r["chrom"] for r, missing in zip(rows, without_rest) if missing))
+    words = rules.s("words_several").format(chroms=", ".join(chroms)) if len(chroms) >= rules.i("several_chromosomes") else NONE
+    for r, missing in zip(rows, without_rest):
+        r["several"] = words if missing else NONE
+
+
 def second_allele(kind, q, low, high, tumour, rules):
     """(what is seen of the second allele, whether that says more than the sentence of `cannot_tell`)"""
     if tumour is None:
         return rules.s("words_rest_no_tumour_share").format(seen=pct(q)), False
     left = rest_if_acquired(kind, tumour)
-    if high < left * rules.f("rest_missing_below"):
+    if rest_missing(kind, high, tumour, rules):
         return rules.s("words_rest_missing").format(left=pct(left), high=f"{100 * high:.1f}".rstrip("0").rstrip(".")), True
     if left < rules.f("rest_readable_from"):
         return rules.s("words_rest_too_small").format(left=f"{100 * left:.1f}", seen=pct(q)), False
@@ -373,7 +386,7 @@ def stretches(args, rules):
     normals = None if not args.normals else [r for r in read_table(args.normals) if r["counts_sha256"] != own]
     chroms = [c for c in chromosomes(sites) if c != rules.s("x_chromosome") or women]
     usual_n, usual_both = map(sum, zip(*(both_seen(*counts[c], rules) for c in chroms if c != rules.s("x_chromosome"))))
-    rows, left = [], {"short": 0, GAIN: 0, "no depth": 0}
+    rows, without_rest, left = [], [], {"short": 0, GAIN: 0, "no depth": 0}
     for chrom in chroms:
         pos = sites[chrom + ".pos"]
         for a, b, bins in found(model, chrom, sites, counts, rules):
@@ -409,6 +422,7 @@ def stretches(args, rules):
                          and min(end, int(r["end"])) - max(start, int(r["start"])) >= rules.f("normals_share") * (end - start)}
                 shared = f"{len(there)} of {len(people)}"
             many = kind == REPLACED and copies > 2
+            without_rest.append(kind == REPLACED and rest_missing(kind, high, tumour, rules))
             rows.append(dict(
                 stretch=f"{chrom}:{start / 1e6:.1f}-{end / 1e6:.1f} Mb", chrom=chrom, start=start, end=end, length_mb=f"{(end - start) / 1e6:.1f}", length_read_mb=f"{read_mb:.1f}",
                 kind=rules.s("words_kind_" + kind), copies=copies, named_as=named(karyotype, chrom, start, end, rules.f("named_share")), depth_log2=f"{log2:.3f}",
@@ -421,6 +435,7 @@ def stretches(args, rules):
                 marked_with_variant=NOT_ASSESSED if variants is None or marked is None else "yes" if with_star else "no",
                 second_allele=words, normals_with_stretch=shared,
                 statement=NONE if settled else rules.s("words_cannot_tell")))
+    say_several(rows, without_rest, rules)
     readable = sum(int((np.bincount(sites[c + ".pos"][counts[c][0].astype(int) + counts[c][1] >= model.low] // model.bin) >= rules.i("bin_read_sites")).sum()) for c in chroms)
     record = {"version": __version__, "stretches": len(rows), "left_out": left, "read_mb": round(readable * model.bin / 1e6, 1), "both_usual_pct": round(100 * usual_both / max(usual_n, 1), 2),
               "median_reads_of_a_site": float(np.median(np.concatenate([counts[c][0].astype(int) + counts[c][1] for c in chroms]))), "x_read": bool(women),

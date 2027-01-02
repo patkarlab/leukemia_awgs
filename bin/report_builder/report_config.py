@@ -156,6 +156,8 @@ report_forms.tsv):
                 gets the first column, which holds the words in every row where
                 the first condition holds and the second does not
                 (facts_beside.py)
+  said_once     COLUMN: what the rows say there, each text once: a line over the
+                table and on its card. Nothing where no row says anything
   file_links    COLUMN: the cell is a path under the output folder of the
                 run; the page draws it as a link where the builder was told
                 the way there (--published)
@@ -263,7 +265,7 @@ BY_OR = re.compile(r"^([a-z][a-z0-9_]*) by ([A-Za-z_][A-Za-z0-9_]*)(?: or (.+))?
 PLACES = ("line", "more")
 LINK_RULES = ("choice", "choice_start", "choice_lines", "choice_cards", "follows",
               "pictures", "blocks", "copy_state", "copy_state_files", "copies_here", "copies_of", "index_of", "changes_of", "panel_of", "drivers_of",
-              "file_links", "report_columns", "findings", "excluded_columns", "entries_by", "tablets", "remarks", "other_transcript", "partly_covered", "risk_words", "facts_from", "added_line", "starts_on")
+              "file_links", "report_columns", "findings", "excluded_columns", "entries_by", "tablets", "remarks", "other_transcript", "partly_covered", "risk_words", "facts_from", "added_line", "starts_on", "said_once")
 BLOCK_FILES = ("service_blocks", "service_values")
 COPY_STATE_ROLES = ("segments", "karyotype", "bins")
 COLUMN_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*$")
@@ -1066,7 +1068,7 @@ class ReportConfig:
                           and "\u0000" not in k},
                 "detail": parse_detail(of, shape, where),
                 "choice": None, "follows": None, "pictures": None,
-                "blocks": None, "index_of": None, "changes_of": None, "panel_of": None, "drivers_of": None, "entries_by": None, "tablets": None, "file_links": None, "report_columns": None, "remarks": {}, "other_transcript": None, "partly_covered": [], "risk_words": None, "facts_from": [], "added_line": None, "starts_on": None,
+                "blocks": None, "index_of": None, "changes_of": None, "panel_of": None, "drivers_of": None, "entries_by": None, "tablets": None, "file_links": None, "report_columns": None, "remarks": {}, "other_transcript": None, "partly_covered": [], "risk_words": None, "facts_from": [], "added_line": None, "starts_on": None, "said_once": None,
                 "findings": False, "excluded_columns": None,
                 "copy_state": None, "copy_state_files": None, "copies_here": None, "copies_of": None,
                 "stats": {k[5:]: v for k, v in of.items() if k.startswith("stat:")},
@@ -1133,7 +1135,7 @@ class ReportConfig:
         return self.forms.get(table) or {
             "shape": "grid", "made_from": None, "folded": False, "rules": {},
             "detail": [], "choice": None, "follows": None, "pictures": None,
-            "blocks": None, "index_of": None, "changes_of": None, "panel_of": None, "drivers_of": None, "entries_by": None, "tablets": None, "file_links": None, "report_columns": None, "remarks": {}, "other_transcript": None, "partly_covered": [], "risk_words": None, "facts_from": [], "added_line": None, "starts_on": None,
+            "blocks": None, "index_of": None, "changes_of": None, "panel_of": None, "drivers_of": None, "entries_by": None, "tablets": None, "file_links": None, "report_columns": None, "remarks": {}, "other_transcript": None, "partly_covered": [], "risk_words": None, "facts_from": [], "added_line": None, "starts_on": None, "said_once": None,
             "findings": False, "excluded_columns": None,
             "copy_state": None, "copy_state_files": None, "copies_here": None, "copies_of": None, "stats": {},
             "rows_drawn": 200, "specs": [],
@@ -1291,6 +1293,10 @@ class ReportConfig:
             form["added_line"] = facts_beside.parse_line(of["added_line"])
             if made or not form["added_line"]:
                 raise ConfigError(f"{where}: added_line is COLUMN: COLUMN = VALUE unless COLUMN = VALUE => WORDS, and a rule of a table read from files")
+        if "said_once" in of:
+            if form["shape"] != "grid":
+                raise ConfigError(f"{where}: said_once stands on a grid")
+            form["said_once"] = column_name(of["said_once"], f"{where}, said_once")
         if "index_of" in of:
             listed = []
             for item in of["index_of"].split(";"):

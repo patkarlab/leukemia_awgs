@@ -130,6 +130,21 @@ def test_words():
     check("14 loss, replaced and gain by depth at one minor share", [oa.kind_of(0.25, c, rules) for c in (1.34, 2.0, 3.9)] == ["loss", "replaced", "gain"] and oa.kind_of(0.0, 4.0, rules) == "replaced")
 
 
+def test_several():
+    """Inherited stretches on many chromosomes: said in their rows, from three chromosomes on, and in no other row."""
+    rules = Rules(RULES)
+
+    def said(*rows):
+        out = [{"chrom": c} for c, _m in rows]
+        oa.say_several(out, [m for _c, m in rows], rules)
+        return [r["several"] for r in out]
+    words = rules.s("words_several").format(chroms="chr1, chr2, chr4")
+    check("22 on three chromosomes, named: said in each of them, and not in one with a rest", said(("chr1", True), ("chr2", True), ("chr3", False), ("chr4", True)) == [words, words, "none", words])
+    check("22 three stretches on two chromosomes are not several", said(("chr1", True), ("chr1", True), ("chr2", True)) == ["none"] * 3)
+    check("22 nobody is spoken of", not any(w in words for w in ("parent", "mother", "father", "related")) and words.endswith("most likely inherited"), words)
+    check("22 a share of tumour cells that is not known says nothing of a rest", not oa.rest_missing("replaced", 0.001, None, rules) and oa.rest_missing("replaced", 0.001, 0.8, rules))
+
+
 def test_counting(tmp):
     try:
         import pysam
@@ -198,6 +213,7 @@ if __name__ == "__main__":
         with tempfile.TemporaryDirectory() as folder:
             test(Path(folder))
     test_words()
+    test_several()
     test_wiring()
     print("all checks passed" if not failed else f"{len(failed)} FAILED")
     sys.exit(1 if failed else 0)

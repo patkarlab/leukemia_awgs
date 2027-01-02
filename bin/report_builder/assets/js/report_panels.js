@@ -1640,6 +1640,7 @@
           var n = P.E.evaluate(table, { filters: card.also_filters, sort: [] }).length;
           if (n) { box.appendChild(el("p", { class: "cr-also" }, [el("button", { type: "button", class: "cr-link", "data-act": "also-rows", text: fill(card.also, { n: P.thousands(n) }), onclick: goTab })])); }
         }
+        ((spec.form || {}).said_once || []).forEach(function (said) { box.appendChild(el("p", { class: "cr-small cr-once", text: said })); });
       });
     }
 

@@ -995,6 +995,7 @@ def check_page(report, manifest, cfg, problems):
                    for card in form.get("cards") or []]
         if form.get("header"):
             wanted.append(("its header line", str(escape(form["header"]))))
+        wanted += [("the line its rows say once", f'data-once="{table["id"]}">{escape(said)}</p>') for said in form.get("said_once") or []]
         if form.get("shape") == "events":
             wanted += [(f"the key {name}", f"<summary>{escape(form['titles'][name])}</summary>")
                        for name in ("read", "columns", "detail")]
