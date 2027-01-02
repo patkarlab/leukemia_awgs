@@ -223,6 +223,13 @@ def with_digests(text, every):
     return text
 
 
+def digests_alone(text, every):
+    """The images alone, for -c beside the repository's configuration: a file given so does not see the parameters the rest of it is made with."""
+    lines = [ln.strip() for ln in with_digests(text, every).splitlines()]
+    return ("// The digests of the images on this computer (tools/images.py moved). Read after conf/images.config, with -c\nprocess {\n"
+            + "".join(f"    {ln}\n" for ln in lines if PREFIX in ln) + "}\n")
+
+
 def write_back(every):
     head = "".join(ln for ln in open(TABLE, encoding="utf-8") if ln.startswith("#"))
     software_record.write_tsv(TABLE, list(every[0]), [list(r.values()) for r in every], head)
@@ -353,7 +360,7 @@ def main(argv=None) -> int:
                 raise ImageError(f"{row['name']} has the id {found[:19]} here and {row['id'][:19]} in the table: it is another image")
             row["digest"] = digest
         if a.config:
-            a.config.write_text(with_digests(CONFIG.read_text(encoding="utf-8"), every), encoding="utf-8")
+            a.config.write_text(digests_alone(CONFIG.read_text(encoding="utf-8"), every), encoding="utf-8")
         else:
             write_back(every)
         print(f"{len(rows)} images are those of the table; their digests here are written down")

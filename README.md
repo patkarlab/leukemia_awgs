@@ -184,8 +184,8 @@ row of a table:
    panel and not on a citation.
 10. **Not in it:** risk groups (ELN 2022), intrachromosomal amplification of chromosome 21 as a named finding,
     a summary over a cohort.
-11. **Not every tool is pinned.** The ClairS-TO image is `latest`; the versions of a run are written into its
-    table of versions.
+11. **Tried on one computer.** Every tool is fixed by digest or checksum ([`docs/SOFTWARE.md`](docs/SOFTWARE.md)). That another
+    computer has all it needs was tried on the same server ([`docs/IMAGES.md`](docs/IMAGES.md)); on another processor nothing was run.
 
 The limitations of the legacy panels are in [`assets/PANEL_README.md`](assets/PANEL_README.md).
 
@@ -205,6 +205,8 @@ tabix and mosdepth. The tests of the report also need a browser: how that enviro
 
 - [`CHANGELOG.md`](CHANGELOG.md): what each version brings
 - [`assets/PANEL_README.md`](assets/PANEL_README.md): the panels, their files and the gates
+- [`docs/IMAGES.md`](docs/IMAGES.md): the images, the places of the server, and what another computer needs
+- [`docs/SOFTWARE.md`](docs/SOFTWARE.md): the software and how it is fixed
 - [`docs/REPORT_TESTS.md`](docs/REPORT_TESTS.md): how the report is tested, and the constructed example
 - `docs/HANDOFF_*.md`: the working notes of the development, the newest last
 

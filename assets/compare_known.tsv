@@ -61,3 +61,4 @@ report/*addons/*.html	*	left_out	holds dates, times and pictures drawn anew; its
 report/index.html	*	left_out	holds dates, times and pictures drawn anew; its figures are compared in the tables beside it
 report/SAMPLE/index.html	*	left_out	holds dates, times and pictures drawn anew; its figures are compared in the tables beside it
 report/SAMPLE.report_check.txt	*	left_out	holds dates, times and pictures drawn anew; its figures are compared in the tables beside it
+hg38/calls/pharmacogenomics/*.json	*timestamp	left_out	the times, places and numbers of processes of the run

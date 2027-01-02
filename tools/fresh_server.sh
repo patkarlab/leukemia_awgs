@@ -71,7 +71,7 @@ install() {
 }
 
 fetch() {
-    [ -d "$P/.git" ] || git clone -q "$ORIGIN" "$P"
+    if [ -d "$P/.git" ]; then git -C "$P" fetch -q origin; else git clone -q "$ORIGIN" "$P"; fi
     git -C "$P" checkout -q "$(git -C "$P" rev-parse --verify -q "origin/$commit" || echo "$commit")"
     echo "pipeline: $(git -C "$P" log -1 --format='%H, %s')"
 }

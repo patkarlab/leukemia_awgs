@@ -43,7 +43,7 @@ import software_record  # noqa: E402
 
 __version__ = "0.1.0"
 COLUMNS = ("files", "columns", "how", "cause")
-TABLES = (".tsv", ".csv", ".vcf", ".txt", ".bed", ".seg", ".bedgraph", ".log", ".yml", ".out")
+TABLES = (".tsv", ".csv", ".vcf", ".gvcf", ".txt", ".bed", ".seg", ".bedgraph", ".log", ".yml", ".out")
 PAGES = (".html", ".js", ".json", ".svg", ".css")
 DATE = re.compile(r"20\d\d-\d\d-\d\d(?:[T _]?\d\d[:-]?\d\d[:-]?\d\d(?:\.\d+)?)?(?: ?(?:UTC|IST|Z|[+-]\d\d:?\d\d))?")
 EVENT = re.compile(r"ID_\d+(?:_[12AB])?")

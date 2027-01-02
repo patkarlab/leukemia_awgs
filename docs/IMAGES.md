@@ -110,7 +110,7 @@ Every fixed place in the configuration stands under one of nine roots in `nextfl
 compared for all parameters of the configuration. On another computer the roots are given anew, by `--root_references PLACE` and so on, or in one
 file with `-params-file`. `tests/test_places.py` fails when a place stands anywhere else.
 
-`assets/reference_files.tsv` lists every reference file a run reads: 23 rows, 70 GB, with version, size, checksum, source and licence. The locked panel and
+`assets/reference_files.tsv` lists every reference file a run reads: 24 rows, 70 GB, with version, size, checksum, source and licence. The locked panel and
 the normals are not in it. They stand in a second table beside the panel on gandalf, of the same form, which is in no repository.
 
     python3 bin/check_places.py check --table assets/reference_files.tsv --sums
@@ -121,28 +121,86 @@ says for every row whether it is the same, different, or not there.
 with position, alleles and HGVS alone, and keeps every answer. `--variant_services_offline true` uses the kept answers only. It also asks the
 VariantValidator that runs on gandalf itself. No other step fetches anything; no reference file, model or image is fetched by a run.
 
-## On another computer: what is still missing
+## On another computer
 
-**The pipeline has not been run on another computer.** What was shown is that on gandalf the images give what the environments give. Still to do or to decide:
+**Tried on gandalf as if it were another computer** (2 January 2027). A folder got real copies of everything another computer would get: the files of both tables, the
+images loaded from their saved files into a storage of its own, the repository from git, and the sequencer's files of the B-lymphoblastic sample under a name by lesion.
+The run was started in a name space of its own, in which `/goast` held this folder and nothing else, and the environments in the home folder were not there. Neither Nextflow nor a step could
+see anything of the usual places; the 94 steps were given this folder alone. The processor was the same, so nothing was learned on other processors.
 
-1. **Carrying the images over.** `podman save` and `load` keep the id of an image, and its digest changes (tried with the base). After loading,
-   `tools/images.py moved` compares the ids with the table and writes the digests of that computer. The images together are some 80 GB. A cloud
-   service that takes images only from a registry needs a private one. Which images may go there is a question of the licences below.
-2. **The files**: 70 GB of reference files and 3 GB of the panel and the normals, by hand, then `bin/check_places.py check --sums` with both tables. COSMIC and
-   OncoKB have to be got there under an own licence.
-3. **One file system that every step sees.** Most steps read the references by their path and do not have them handed over by Nextflow. This fits a
-   server or a cluster with a common disk. For a cloud service with object storage (AWS Batch, Google Batch) the folder of `root_mount` has to be a mounted disk.
-4. **Four places inside the images lie under `/goast`**: the environments `oncovi` and `sparsh`, `sparsh_multiome_rscript` and `ichorcna_run_script`. Where `root_references` or
-   `root_software` is another folder, the last two parameters keep the value they have on gandalf, and no folder of that computer may be mounted at `/goast`.
-   This way was not run: on gandalf `/goast` is always there.
-5. **VariantValidator.** On gandalf it runs as a container of its own with its database, which is neither among the images nor among the files. Without it the step takes
-   kept answers and leaves the others open.
-6. **The keys of the outside services** (`bin/with_service_credentials.py`) have to be set up there; none goes with the images.
-7. **The system**: Linux on an x86-64 processor with AVX2, podman 5 with user name spaces, Nextflow 25.10 with Java, 48 processors, 256 GB of memory and some 250 GB
-   of disk for each sample beside the references. Where a user may set processor shares, `--cgroups=disabled` can go. The programs are not built for ARM.
-8. **The normals and the stored junctions of the laboratory** belong to its reads, its kit and its basecaller. Elsewhere the marks they give hold only for
-   samples made in the same way.
-9. **A test sample that may leave gandalf**, with known results, does not exist. The stub run shows that the steps fit together, not that the results are right.
+**It ran to its end and the results are those of the usual places**, compared with a run of the same sample alone (`tools/compare_runs.py`, file by file). Both alignments hold the same
+records, in every field and tag (52.4 million in each). The commit as it was pushed was run there once more, by `tools/fresh_server.sh run`, and it names its commit. All calls, the copy number, the classifiers and the star alleles are equal. What differs has these causes:
+
+| what | cause |
+|---|---|
+| the protein names VariantValidator gives, in the tables (`VV_...`) and on the pages of the variants | it runs on gandalf alone. The pages say "not assessed: the step VariantValidator did not run" in their place |
+| the answers of the outside services | they were not asked; on a new computer there are no kept answers either, until the services are set up |
+| `stored_patients_...`, how many earlier patients have a junction too | the laboratory's stored junctions are in no table of files and were not given. Without them the run says so and goes on |
+| the name of the sample, in tables, file names and pictures | it is another name |
+| what differs between any two runs (below, and `assets/compare_known.tsv`) | not a matter of the computer |
+
+**What was missing, and stopped the run or would have.** None of it shows on gandalf, where the files are always there. All repaired:
+
+1. `runIchorCNA.R` reads a small file with the chromosomes' lengths from a fixed place. It is a parameter now (`ichorcna_seqinfo`) and stands in the table of files.
+2. gnomAD and ClinVar need the file `VERSION.tsv` beside them, gnomAD the list of its regions too.
+3. The table of the normals names their small records by gandalf's places. Where such a place is not there, the same place beside the table is taken. The small records had to go into the second table of files.
+4. SPARSH, SPARSH multiome and OncoVI are known by their git folder, which a copy of the listed files leaves out. `bin/check_places.py copy` takes it along.
+5. The digests of the other computer were written into files of the repository, and the run could then no longer name its commit. They go into a file of their own (`tools/images.py moved --config FILE`).
+
+### How it is done
+
+    python3 bin/check_places.py copy --table assets/reference_files.tsv --root root_references=FOLDER/refs ...    # on gandalf: what has to be taken along
+    tools/fresh_server.sh look --place FOLDER                                                                     # on the other computer; its head says what has to lie in FOLDER
+    sudo tools/fresh_server.sh install --place FOLDER
+    tools/fresh_server.sh all --place FOLDER                                                                      # fetch, images, files, run, compare
+
+`tools/fresh_server.sh` is made for Rocky Linux 9 and installs podman 5.4.0, Java 21.0.8 and Nextflow 25.10.0, as gandalf has them. It rents nothing, and holds no key, no name of a project and no price.
+Its words `run` and `compare` were tried in the folder described above, `images` and `files` by their commands, and the packages of `install` into an empty root. **It has not been run on a new server.** A run takes hours: start it
+in `tmux` or with `nohup`. Called again, `run` goes on where it stopped.
+
+- The folder lies neither under `/goast` nor under `/home`: the images hold files of their own there.
+- Every step has to see one file system. This fits a server or a cluster with a common disk. For a service with object storage (AWS Batch, Google Batch) the folder has to be a mounted disk.
+- `podman save` and `load` keep the id of an image, and its digest changes. The ids are compared with the table before the new digests are written.
+- **A change of a container's options does not redo a step with `-resume`**: Nextflow does not count them. So a step taken from before the repair of Clair3 (`--read-only`) kept the former result until
+  its work folder was put aside. The comparison found it: the other computer had the result of the final run, and the run it was compared with had not.
+
+### What a machine needs
+
+For one whole sample (62 million records, 92 GB of sequencer's files; measured on gandalf, AMD EPYC 9654):
+
+| | |
+|---|---|
+| to be uploaded | reference files 70 GB, panel and normals 6 GB, git folders 0.3 GB, images 32 GB (packed), the sample 98 GB: **some 206 GB** |
+| disk | the uploaded files (206 GB), 77 GB for the unpacked images, 176 GB of work folder and 110 GB of results: some 570 GB at the end. **700 GB for one sample**, 385 GB more for each further one with its sequencer's files |
+| memory | 82 GB at the highest by the steps' own figures, 68 GB by the computer's. **128 GB is enough, 192 GB leaves room**. A step that reserves more than the machine has is given what there is |
+| processors | 48 were kept busy in the large steps. The network is not used |
+
+| processors | time for this sample |
+|---|---|
+| 48 | 2 h 25 min (as run, in three stretches, and as planned) |
+| 32 | 2 h 40 min (planned) |
+| 64 | 1 h 52 min (planned) |
+| 96 | 1 h 18 min (planned) |
+| 16 | 4 h 20 min (planned) |
+
+"Planned": the steps of this run with their processor time put one after another as their processors allow, where a step that gets fewer processors takes longer by what it kept busy. It is an estimate. The longest chain of steps
+alone takes 74 min; more processors do not help beyond that.
+
+**What runs slower on a rented machine**: the alignments (25 min each on 48 processors), SPARSH's reading of the methylation (27 min, 22 processors and much reading), DeepSomatic (31 processors) and
+Clair3 do most of the work. **gandalf's 48 processors are 48 whole cores; a rented "virtual" processor is as a rule half a core** (one of two threads), so 48 of them do less than 48 here, and the times above
+are those of about twice the number of rented ones, unless the machine is taken with one thread for each core. Steps that read whole alignments (the pileup, the quality figures, nanomonsv) wait for the
+disk: a network disk of few hundred MB a second would hold them up, a local or fast one would not. Without AVX-512 the neural networks (ClairS-TO, Clair3, DeepSomatic) take longer; by how much was not measured.
+
+### Still to decide
+
+1. **Renting a machine and uploading anything needs the laboratory's word.** A read identifies its person.
+2. May the small records of the normals N1 to N3 go there? They hold reads of healthy people. Without them (`normals_hg38` null) the places of the small variants and hotspots are not read in the normals, and the report says so.
+3. The stored junctions of the laboratory: taken along, or left out.
+4. VariantValidator with its database is neither among the images nor among the files. Without it the protein names come from VEP alone.
+5. The keys of the outside services (`bin/with_service_credentials.py`) have to be set up there; none goes with the images. COSMIC and OncoKB have to be got under an own licence.
+6. The normals and the stored junctions belong to the laboratory's reads, kit and basecaller. Elsewhere the marks they give hold only for samples made in the same way.
+7. A test sample that may leave gandalf, with known results, does not exist.
+8. Linux on an x86-64 processor with AVX2. The programs are not built for ARM.
 
 ### Which results could differ on another processor, and why
 

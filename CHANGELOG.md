@@ -2,6 +2,11 @@
 
 ## After 0.2.0
 
+**Ready for another computer, as far as gandalf can show it.** One sample was run from a folder with copies alone, where nothing else of the server could be seen, and agrees with the usual places. Five gaps were
+found and closed: the file of chromosome lengths ichorCNA reads (`ichorcna_seqinfo`), `VERSION.tsv` beside gnomAD and ClinVar, the small records of the normals named by gandalf's places,
+the git folders of three tools, and digests written into tracked files. New: `bin/check_places.py copy`, `tools/images.py moved --config`, `tools/compare_runs.py` with `assets/compare_known.tsv`, and
+`tools/fresh_server.sh` for a fresh Linux server. `docs/IMAGES.md` says what was tried and what a machine needs. No result changes on gandalf.
+
 **ANNOVAR is not used any more** (laboratory, 2 January 2027). VEP gives gene, effect and dbSNP number, and the newer files give frequencies and ClinVar. The steps
 CHECK_ANNOVAR_FILES and ANNOVAR_SMALL_VARIANTS, the columns ClinVar_ANNOVAR and COSMIC_ANNOVAR and 29 GB of files go. `COSMIC_ID` and `rsID` hold the names of VEP's existing
 variation that begin with COSV, COSM or COSN, and with rs. A row of the report that only ClinVar's table of March 2022 had kept is not in it any more, unless another rule
